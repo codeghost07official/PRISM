@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, flashes %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block shell %}
+<main id="main" class="auth-wrap" tabindex="-1">
+  <div class="auth-card">
+    <a class="brand" href="{{ url_for('auth.login') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="">
+      <span class="brand-name">PRISM</span>
+    </a>
+    <div class="auth-title">
+      <h1>Welcome back</h1>
+      <p>Sign in to see your income, expenses and analytics.</p>
+    </div>
+
+    {{ flashes() }}
+    {% if error %}
+    <div class="flashes"><div class="flash error" role="alert">{{ icon('alert') }}<p>{{ error }}</p></div></div>
+    {% endif %}
+
+    <div class="card auth-panel">
+      <form class="auth-form" method="post" action="{{ url_for('auth.login') }}" data-loading-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_page }}">
+
+        <div class="field">
+          <label for="identifier">Username or email</label>
+          <input class="input" id="identifier" name="identifier" type="text" value="{{ identifier }}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-wrap">
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            <button type="button" class="icon-btn" data-toggle-password="password" aria-label="Show password" title="Show password">{{ icon('eye') }}</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="captcha_answer">Security check</label>
+          <div class="captcha-box">
+            <span class="captcha-question" id="captcha-question" aria-live="polite">{{ question }} = ?</span>
+            <button type="button" class="icon-btn" data-refresh-captcha="{{ url_for('auth.refresh_captcha') }}" aria-label="Get a different question" title="New question">{{ icon('refresh') }}</button>
+          </div>
+          <input class="input" id="captcha_answer" name="captcha_answer" type="text" inputmode="numeric"
+                 pattern="[0-9]{1,4}" maxlength="4" autocomplete="off" required aria-describedby="captcha-hint captcha-question">
+          <p class="hint" id="captcha-hint">Solve the sum above to show you are a person.</p>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+      </form>
+    </div>
+
+    <p class="auth-switch">New to PRISM? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+    <p class="auth-footer"><a href="{{ url_for('about') }}">About PRISM</a> · Personal Revenue and Income Statistics Management</p>
+  </div>
+</main>
+{% endblock %}

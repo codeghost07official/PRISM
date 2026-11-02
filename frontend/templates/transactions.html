@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, transaction_fields %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+{% set return_to = request.full_path.rstrip('?') if request.endpoint == 'transactions' else url_for('transactions') %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Records</span>
+    <h1>Transactions</h1>
+    <p>A transaction is any money that came in or went out. Add, review, edit and delete yours here.</p>
+  </div>
+</div>
+
+<div class="stack">
+  {# ---------------- Add a transaction ---------------- #}
+  <section class="card" id="add" aria-labelledby="add-title">
+    <div class="card-header"><div><h2 id="add-title">New transaction</h2><p>Saved instantly to your account</p></div></div>
+    <form class="card-body" method="post" action="{{ url_for('add_transaction') }}" data-loading-form data-type-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ transaction_fields(add_values, add_errors, 'add-') }}
+      <div class="form-actions">
+        <button type="reset" class="btn btn-ghost">Clear</button>
+        <button type="submit" class="btn btn-primary" data-type-submit>{{ icon('plus') }} <span>Add {{ add_values.get('transaction_type', 'expense') }}</span></button>
+      </div>
+    </form>
+  </section>
+
+  {# ---------------- Records table ---------------- #}
+  <section class="card" aria-labelledby="list-title">
+    <div class="card-header">
+      <div>
+        <h2 id="list-title">All records</h2>
+        <p>{{ total }} result{{ '' if total == 1 else 's' }}{% if search or type_filter %} for the current filter{% endif %}</p>
+      </div>
+      <form class="toolbar" method="get" action="{{ url_for('transactions') }}" role="search">
+        <div class="search">
+          {{ icon('search', 16) }}
+          <label class="visually-hidden" for="q">Search transactions</label>
+          <input class="input" id="q" name="q" type="search" value="{{ search }}" maxlength="100" placeholder="Search name or description">
+        </div>
+        <label class="visually-hidden" for="type">Filter by type</label>
+        <select class="input" id="type" name="type" data-auto-submit>
+          <option value="" {% if not type_filter %}selected{% endif %}>All types</option>
+          <option value="income" {% if type_filter == 'income' %}selected{% endif %}>Income</option>
+          <option value="expense" {% if type_filter == 'expense' %}selected{% endif %}>Expense</option>
+        </select>
+        <button type="submit" class="btn">Search</button>
+        {% if search or type_filter %}<a class="btn btn-ghost" href="{{ url_for('transactions') }}">Clear</a>{% endif %}
+      </form>
+    </div>
+
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Name</th>
+            <th scope="col">Type</th>
+            <th scope="col" class="right">Amount</th>
+            <th scope="col" class="right"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in rows %}
+          <tr>
+            <td class="date-cell" data-label="Date">{{ tx.transaction_date|nicedate }}<span>{{ tx.day_name }} · {{ tx.transaction_time|hhmm }}</span></td>
+            <td data-label="Name">
+              <span class="name">{{ tx.transaction_name }}</span>
+              {% if tx.description %}<span class="desc" title="{{ tx.description }}">{{ tx.description_preview }}{% if tx.description_is_long %}…{% endif %}</span>{% endif %}
+            </td>
+            <td data-label="Type"><span class="badge {{ tx.transaction_type }}">{{ tx.transaction_type|capitalize }}</span></td>
+            <td class="right num {{ tx.transaction_type }}-text" data-label="Amount">
+              {{ (tx.amount if tx.transaction_type == 'income' else -tx.amount)|money(true) }}
+            </td>
+            <td class="actions-cell">
+              <button type="button" class="icon-btn" title="Edit" aria-label="Edit {{ tx.transaction_name }}"
+                      data-edit
+                      data-url="{{ url_for('edit_transaction', transaction_id=tx.transaction_id) }}"
+                      data-type="{{ tx.transaction_type }}"
+                      data-name="{{ tx.transaction_name }}"
+                      data-amount="{{ '%.2f'|format(tx.amount) }}"
+                      data-date="{{ tx.transaction_date.isoformat() }}"
+                      data-time="{{ tx.transaction_time|hhmm }}"
+                      data-description="{{ tx.description or '' }}">{{ icon('edit', 17) }}</button>
+              <button type="button" class="icon-btn danger" title="Delete" aria-label="Delete {{ tx.transaction_name }}"
+                      data-delete
+                      data-url="{{ url_for('delete_transaction', transaction_id=tx.transaction_id) }}"
+                      data-summary="{{ tx.transaction_name }} · {{ (tx.amount if tx.transaction_type == 'income' else -tx.amount)|money(true) }} · {{ tx.transaction_date|nicedate }}">{{ icon('trash', 17) }}</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pages > 1 %}
+    <nav class="pagination" aria-label="Pages">
+      {% if page > 1 %}
+        <a class="btn btn-sm" href="{{ url_for('transactions', q=search or None, type=type_filter or None, page=page - 1) }}">{{ icon('left', 16) }} Previous</a>
+      {% else %}<span></span>{% endif %}
+      <span>Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}
+        <a class="btn btn-sm" href="{{ url_for('transactions', q=search or None, type=type_filter or None, page=page + 1) }}">Next {{ icon('right', 16) }}</a>
+      {% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% elif search or type_filter %}
+    <div class="empty">
+      <span class="empty-icon">{{ icon('search', 22) }}</span>
+      <strong>No matching transactions</strong>
+      <p>Try a different search word or type filter.</p>
+      <a class="btn" href="{{ url_for('transactions') }}">Clear filters</a>
+    </div>
+    {% else %}
+    <div class="empty">
+      <span class="empty-icon">{{ icon('list', 22) }}</span>
+      <strong>No transactions yet</strong>
+      <p>Use the form above to record your first income or expense, or import a CSV file from the Import &amp; export page.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{# ---------------- Edit dialog ---------------- #}
+{% set ev = edit_values or {} %}
+<dialog id="edit-dialog" aria-labelledby="edit-title" {% if edit_values %}data-open-on-load{% endif %}>
+  <form method="post" action="{{ url_for('edit_transaction', transaction_id=ev.transaction_id) if edit_values else '' }}" data-loading-form data-type-form data-edit-form>
+    <div class="dialog-header">
+      <h2 id="edit-title">Edit transaction</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Close" title="Close">{{ icon('close') }}</button>
+    </div>
+    <div class="dialog-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ ev.get('next') or return_to }}">
+      {{ transaction_fields(ev, edit_errors, 'edit-') }}
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+      <button type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+{# ---------------- Delete confirmation ---------------- #}
+<dialog id="delete-dialog" class="small" aria-labelledby="delete-title" aria-describedby="delete-text">
+  <form method="post" action="" data-delete-form data-loading-form>
+    <div class="dialog-header">
+      <h2 id="delete-title">Delete transaction?</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Close" title="Close">{{ icon('close') }}</button>
+    </div>
+    <div class="dialog-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ return_to }}">
+      <p id="delete-text">This will permanently remove <strong data-delete-summary></strong>. This cannot be undone.</p>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog autofocus>Cancel</button>
+      <button type="submit" class="btn btn-danger">{{ icon('trash', 16) }} Delete</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

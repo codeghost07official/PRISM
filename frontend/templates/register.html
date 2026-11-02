@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, flashes, field_error, invalid %}
+{% block title %}Create account{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block shell %}
+<main id="main" class="auth-wrap" tabindex="-1">
+  <div class="auth-card">
+    <a class="brand" href="{{ url_for('auth.login') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="">
+      <span class="brand-name">PRISM</span>
+    </a>
+    <div class="auth-title">
+      <h1>Create your account</h1>
+      <p>Start recording and understanding your finances.</p>
+    </div>
+
+    {{ flashes() }}
+
+    <div class="card auth-panel">
+      <form class="auth-form" method="post" action="{{ url_for('auth.register') }}" data-loading-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="username">Username</label>
+          <input class="input" id="username" name="username" type="text" value="{{ values.username }}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false"
+                 pattern="[A-Za-z0-9_]{3,30}" minlength="3" maxlength="30" required
+                 {{ invalid(errors, 'username') }}>
+          {{ field_error(errors, 'username') }}
+          {% if not errors.get('username') %}<p class="hint">3–30 letters, numbers or underscores.</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" value="{{ values.email }}"
+                 autocomplete="email" maxlength="120" required {{ invalid(errors, 'email') }}>
+          {{ field_error(errors, 'email') }}
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-wrap">
+            <input class="input" id="password" name="password" type="password" autocomplete="new-password"
+                   minlength="8" maxlength="128" required {{ invalid(errors, 'password') }}>
+            <button type="button" class="icon-btn" data-toggle-password="password" aria-label="Show password" title="Show password">{{ icon('eye') }}</button>
+          </div>
+          {{ field_error(errors, 'password') }}
+          {% if not errors.get('password') %}<p class="hint">At least 8 characters, including a letter and a number.</p>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="confirm_password">Confirm password</label>
+          <input class="input" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password"
+                 maxlength="128" required data-match="password" {{ invalid(errors, 'confirm_password') }}>
+          {{ field_error(errors, 'confirm_password') }}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </form>
+    </div>
+
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    <p class="auth-footer"><a href="{{ url_for('about') }}">About PRISM</a> · Your password is stored only as a secure hash.</p>
+  </div>
+</main>
+{% endblock %}

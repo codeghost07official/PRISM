@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Overview</span>
+    <h1>Dashboard</h1>
+    {% if overview %}
+    <p>{{ overview.total_transactions }} transaction{{ '' if overview.total_transactions == 1 else 's' }} recorded
+       between {{ overview.first_date|nicedate }} and {{ overview.last_date|nicedate }} · member since {{ overview.member_since }}</p>
+    {% else %}
+    <p>Your financial overview will appear here once you add your first transaction.</p>
+    {% endif %}
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('transactions') }}#add">{{ icon('plus') }} Add transaction</a>
+</div>
+
+<div class="stack">
+  {% if not overview %}
+  {# ---------------- First-time help ---------------- #}
+  <section class="card card-body" aria-labelledby="start-title">
+    <h2 id="start-title">Getting started</h2>
+    <ol class="steps">
+      <li><strong>Add your money in and money out.</strong> Go to Transactions and record your salary, pocket money, bills or shopping.</li>
+      <li><strong>Come back here.</strong> PRISM adds everything up and shows how much you have left.</li>
+      <li><strong>Read the charts.</strong> Pick a day, month or year to see where your money went.</li>
+    </ol>
+  </section>
+  {% endif %}
+
+  {# ---------------- All-time summary (SQL aggregate functions) ---------------- #}
+  <section class="stats" aria-label="All-time totals">
+    <div class="card stat primary">
+      <div class="stat-label"><span class="dot balance" aria-hidden="true"></span> Current balance</div>
+      <div class="stat-value num {{ 'expense-text' if totals.balance < 0 else '' }}">{{ totals.balance|money }}</div>
+      <div class="stat-note">The money you have left: everything earned minus everything spent</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label"><span class="dot income" aria-hidden="true"></span> Total income (money in)</div>
+      <div class="stat-value num income-text">{{ totals.income|money }}</div>
+      <div class="stat-note">{{ totals.income_count }} entr{{ 'y' if totals.income_count == 1 else 'ies' }}
+        {%- if totals.income_count %} · average {{ totals.income_average|money }} · largest {{ totals.income_largest|money }}{% endif %}</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label"><span class="dot expense" aria-hidden="true"></span> Total expenses (money out)</div>
+      <div class="stat-value num expense-text">{{ totals.expense|money }}</div>
+      <div class="stat-note">{{ totals.expense_count }} entr{{ 'y' if totals.expense_count == 1 else 'ies' }}
+        {%- if totals.expense_count %} · average {{ totals.expense_average|money }} · largest {{ totals.expense_largest|money }}{% endif %}</div>
+    </div>
+  </section>
+
+  <div class="grid-main-side">
+    {# ---------------- Recent transactions ---------------- #}
+    <section class="card" aria-labelledby="recent-title">
+      <div class="card-header">
+        <div><h2 id="recent-title">Recent transactions</h2><p>Your latest records</p></div>
+        <a class="btn btn-sm" href="{{ url_for('transactions') }}">View all</a>
+      </div>
+      {% if recent %}
+      <ul class="tx-list">
+        {% for tx in recent %}
+        <li class="tx-item">
+          <span class="tx-icon {{ tx.transaction_type }}" aria-hidden="true">{{ icon(tx.transaction_type, 16) }}</span>
+          <span class="tx-main">
+            <strong>{{ tx.transaction_name }}</strong>
+            <span>{{ tx.transaction_date|nicedate }} · {{ tx.transaction_time|hhmm }} · {{ tx.transaction_type|capitalize }}</span>
+          </span>
+          <span class="tx-amount num {{ tx.transaction_type }}-text">
+            {{ (tx.amount if tx.transaction_type == 'income' else -tx.amount)|money(true) }}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty">
+        <span class="empty-icon">{{ icon('wallet', 22) }}</span>
+        <strong>No transactions yet</strong>
+        <p>Record your first income or expense to start building your financial picture.</p>
+        <a class="btn btn-primary" href="{{ url_for('transactions') }}#add">{{ icon('plus') }} Add transaction</a>
+      </div>
+      {% endif %}
+    </section>
+
+    {# ---------------- All-time income vs expense comparison ---------------- #}
+    <section class="card" aria-labelledby="ratio-title">
+      <div class="card-header"><div><h2 id="ratio-title">Income vs expenses</h2><p>All time</p></div></div>
+      <div class="card-body">
+        {% if totals.spent_ratio is not none %}
+          <p class="small muted">Share of income spent</p>
+          <p class="stat-value num">{{ '%.1f'|format(totals.spent_ratio) }}%</p>
+          <progress class="meter {{ 'over' if totals.spent_ratio > 100 else '' }}" max="100"
+                    value="{{ [totals.spent_ratio, 100]|min }}"
+                    aria-label="Share of income spent">{{ '%.1f'|format(totals.spent_ratio) }}%</progress>
+          <p class="small muted">Out of every ₹100 you earned, you spent ₹{{ '%.0f'|format(totals.spent_ratio) }}.</p>
+          <ul class="key-list">
+            <li><span><span class="dot income" aria-hidden="true"></span> Earned</span><span class="num">{{ totals.income|money }}</span></li>
+            <li><span><span class="dot expense" aria-hidden="true"></span> Spent</span><span class="num">{{ totals.expense|money }}</span></li>
+            <li><span>{{ 'Saved' if totals.balance >= 0 else 'Overspent' }}</span>
+                <span class="num {{ 'income-text' if totals.balance >= 0 else 'expense-text' }}">{{ totals.balance|money }}</span></li>
+          </ul>
+        {% elif totals.expense_count %}
+          <p class="muted small">You have recorded expenses of {{ totals.expense|money }} but no income yet, so a comparison is not possible.</p>
+        {% else %}
+          <p class="muted small">Add income and expenses to compare them here.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {# ---------------- Period analytics: fetched separately by app.js ---------------- #}
+  <section class="card analytics is-loading" id="analytics" aria-label="Analytics" data-analytics-src="{{ url_for('dashboard_analytics') }}">
+    <div class="loading-indicator" role="status"><span class="spinner" aria-hidden="true"></span> Preparing your charts…</div>
+    <div class="analytics-body" data-analytics-body></div>
+    <div class="empty" data-analytics-error hidden>
+      <span class="empty-icon">{{ icon('alert', 22) }}</span>
+      <strong>The charts could not be loaded</strong>
+      <p>Check your connection and try again.</p>
+      <button type="button" class="btn" data-analytics-retry>Try again</button>
+    </div>
+    <noscript><div class="empty"><strong>Charts need JavaScript</strong><p>Turn on JavaScript in your browser to see the charts.</p></div></noscript>
+  </section>
+</div>
+{% endblock %}

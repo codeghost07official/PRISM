@@ -1,0 +1,75 @@
+{% from "_macros.html" import icon, flashes %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PRISM{% endblock %} · PRISM</title>
+  <meta name="description" content="PRISM — Personal Revenue and Income Statistics Management">
+  <meta name="theme-color" content="#050606">
+  <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}app{% endblock %}">
+<a class="skip-link" href="#main">Skip to content</a>
+{% block shell %}
+{% set signed_in = session.get('user_id') %}
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('dashboard') if signed_in else url_for('auth.login') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="">
+      <span><span class="brand-name">PRISM</span><span class="brand-sub">Revenue &amp; income statistics</span></span>
+    </a>
+
+    <nav aria-label="Primary">
+      {% set nav = [
+        ('dashboard', 'Dashboard', 'dashboard', true),
+        ('transactions', 'Transactions', 'list', true),
+        ('export_page', 'Import & export', 'download', true),
+        ('about', 'About PRISM', 'info', false),
+      ] %}
+      <div class="nav-label">Workspace</div>
+      {% for endpoint, label, icon_name, needs_login in nav %}
+        {% if signed_in or not needs_login %}
+        <a class="nav-link" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+          {{ icon(icon_name) }}<span>{{ label }}</span>
+        </a>
+        {% endif %}
+      {% endfor %}
+      {% if not signed_in %}
+        <a class="nav-link" href="{{ url_for('auth.login') }}">{{ icon('logout') }}<span>Sign in</span></a>
+      {% endif %}
+    </nav>
+
+    {% if signed_in %}
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <span class="avatar" aria-hidden="true">{{ session.get('username', '?')[:1] }}</span>
+        <span class="who"><strong>{{ session.get('username') }}</strong><span>Signed in</span></span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="icon-btn" aria-label="Sign out" title="Sign out">{{ icon('logout') }}</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+  <div class="sidebar-backdrop" data-close-sidebar hidden></div>
+
+  <div class="main-column">
+    <header class="topbar">
+      <button type="button" class="icon-btn" data-open-sidebar aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">{{ icon('menu', 20) }}</button>
+      <a class="brand" href="{{ url_for('dashboard') if signed_in else url_for('auth.login') }}">
+        <img src="{{ url_for('static', filename='logo.svg') }}" alt=""><span class="brand-name">PRISM</span>
+      </a>
+    </header>
+    <main id="main" class="content" tabindex="-1">
+      {{ flashes() }}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+</body>
+</html>

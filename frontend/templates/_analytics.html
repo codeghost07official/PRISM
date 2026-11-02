@@ -1,0 +1,148 @@
+{% from "_macros.html" import icon, flashes %}
+{% set summary = analytics.summary %}
+{% set charts = analytics.charts %}
+{% set no_income = 'No income recorded in this period.' %}
+{% set no_expenses = 'No expenses recorded in this period.' %}
+{{ flashes() }}
+<div class="card-header">
+  <div>
+    <h2 id="analytics-title" tabindex="-1">Analytics · {{ period_title }}</h2>
+    <p>{{ start|nicedate }}{% if start != end %} – {{ end|nicedate }}{% endif %} · processed with Pandas, drawn with Matplotlib</p>
+  </div>
+  <form class="period-form" method="get" action="{{ url_for('dashboard') }}" data-period-form>
+    <div class="segmented" role="radiogroup" aria-label="Time range">
+      {% for value, label in [('day', 'Day'), ('month', 'Month'), ('year', 'Year')] %}
+      <input type="radio" id="period-{{ value }}" name="period" value="{{ value }}" {% if period == value %}checked{% endif %}>
+      <label for="period-{{ value }}">{{ label }}</label>
+      {% endfor %}
+    </div>
+    <label class="visually-hidden" for="pick-day">Day</label>
+    <input class="input" type="date" id="pick-day" name="day" value="{{ reference.isoformat() }}" data-period-input="day" {% if period != 'day' %}hidden disabled{% endif %}>
+    <label class="visually-hidden" for="pick-month">Month</label>
+    <input class="input" type="month" id="pick-month" name="month" value="{{ reference.strftime('%Y-%m') }}" data-period-input="month" {% if period != 'month' %}hidden disabled{% endif %}>
+    <label class="visually-hidden" for="pick-year">Year</label>
+    <input class="input" type="number" id="pick-year" name="year" min="1900" max="2100" value="{{ reference.year }}" data-period-input="year" {% if period != 'year' %}hidden disabled{% endif %}>
+    <span class="period-nav">
+      <a class="icon-btn" href="{{ previous_link }}" aria-label="Previous {{ period }}" title="Previous {{ period }}" data-period-link>{{ icon('left') }}</a>
+      <a class="icon-btn" href="{{ next_link }}" aria-label="Next {{ period }}" title="Next {{ period }}" data-period-link>{{ icon('right') }}</a>
+    </span>
+    {% if not is_current %}<a class="btn btn-sm btn-ghost" href="{{ today_link }}" data-period-link>Current {{ period }}</a>{% endif %}
+  </form>
+</div>
+
+{% if analytics %}
+  <div class="insight">
+    <p>In <strong>{{ period_title }}</strong> you received <strong class="income-text">{{ summary.income|money }}</strong>
+      and spent <strong class="expense-text">{{ summary.expense|money }}</strong>.
+      {% if summary.net >= 0 %}
+      You have <strong>{{ summary.net|money }}</strong> left over{% if summary.savings_rate is not none %}, which is {{ '%.1f'|format(summary.savings_rate) }}% of what you received{% endif %}.
+      {% else %}
+      You spent <strong>{{ (-summary.net)|money }}</strong> more than you received.
+      {% endif %}
+      {% if summary.expense_count %}Your biggest expense was <strong>{{ summary.largest_expense_name }}</strong> ({{ summary.largest_expense_amount|money }}).{% endif %}
+    </p>
+  </div>
+
+  <dl class="mini-stats">
+    <div class="mini-stat"><dt>Income (money in)</dt><dd class="num income-text">{{ summary.income|money }}</dd></div>
+    <div class="mini-stat"><dt>Expenses (money out)</dt><dd class="num expense-text">{{ summary.expense|money }}</dd></div>
+    <div class="mini-stat"><dt title="Income minus expenses">Left over (net)</dt><dd class="num">{{ summary.net|money(true) }}</dd></div>
+    <div class="mini-stat"><dt title="The part of your income you did not spend, as a percentage">Saved (savings rate)</dt>
+      <dd class="num">{{ ('%.1f%%'|format(summary.savings_rate)) if summary.savings_rate is not none else '—' }}</dd></div>
+    <div class="mini-stat"><dt title="Total expenses divided by the number of days in the period">Average spend per day</dt>
+      <dd class="num">{{ summary.average_daily_expense|money }}</dd></div>
+    <div class="mini-stat"><dt>Number of transactions</dt><dd class="num">{{ summary.count }}</dd></div>
+  </dl>
+
+  <div class="charts">
+    {% set chart_info = [
+      ('spent_vs_left', 'Spent vs left over', 'The whole circle is your income. The slices show how much was spent and how much is left.', 'third', no_income),
+      ('expense_share', 'Where your money went', 'A bigger slice means more of your money went there.', 'third', no_expenses),
+      ('income_share', 'Where your money came from', 'A bigger slice means more of your money came from there.', 'third', no_income),
+      ('comparison', 'Money in vs money out', 'Bar graph: green bars are money in, orange bars are money out.', 'wide', ''),
+      ('trend', 'How your money added up', 'Line plot: lines going up show totals growing. The dashed line is what is left over.', 'wide', ''),
+      ('distribution', 'Spending by name', 'Bar graph: the longest bar is what you spent the most on.', 'half', no_expenses),
+      ('histogram', 'Expense sizes', 'Histogram: tall bars show the amounts you spend most often.', 'half',
+       'Needs at least %d expenses in this period (currently %d).'|format(analytics.min_expenses_for_histogram, summary.expense_count)),
+    ] %}
+    {% for key, title, caption, size, empty_message in chart_info %}
+    <figure class="chart {{ size }}">
+      {% if charts[key] %}
+        <img src="{{ charts[key] }}" alt="{{ title }} chart for {{ period_title }}. {{ caption }}">
+        <figcaption>
+          <span>{{ caption }}</span>
+          <a href="{{ charts[key] }}" download="prism-{{ key }}-{{ period }}-{{ reference.isoformat() }}.png" title="Save this chart as a PNG image">{{ icon('download', 15) }} PNG</a>
+        </figcaption>
+      {% else %}
+        <div class="chart-empty">
+          {{ icon('chart', 22) }}
+          <strong>{{ title }}</strong>
+          <span>{{ empty_message }}</span>
+        </div>
+      {% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+
+  <div class="analytics-tables">
+    <div class="sub-card">
+      <h3>Breakdown by {{ {'day': 'hour', 'month': 'day', 'year': 'month'}[period] }}</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">{{ {'day': 'Hour', 'month': 'Day', 'year': 'Month'}[period] }}</th>
+            <th scope="col" class="right">Income</th><th scope="col" class="right">Expense</th><th scope="col" class="right" title="Income minus expense">Left over</th></tr></thead>
+          <tbody>
+            {% for row in analytics.breakdown %}
+            <tr class="{{ 'total' if loop.last else '' }}">
+              <td>{{ row.label }}</td>
+              <td class="right num">{{ row.income|money }}</td>
+              <td class="right num">{{ row.expense|money }}</td>
+              <td class="right num {{ 'expense-text' if row.net < 0 else '' }}">{{ row.net|money(true) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="sub-card">
+        <h3>Largest expenses</h3>
+        {% if analytics.top_expenses %}
+        <ul class="key-list">
+          {% for item in analytics.top_expenses %}
+          <li><span>{{ item.name }} <span class="muted small">· {{ item.date|nicedate }}</span></span><span class="num expense-text">{{ item.amount|money }}</span></li>
+          {% endfor %}
+        </ul>
+        {% if summary.big_expense_count %}
+        <p class="empty-note">Your biggest 25% of expenses are the ones above {{ summary.percentile_75|money }} (the 75th percentile).
+          {{ summary.big_expense_count }} expense{{ ' is' if summary.big_expense_count == 1 else 's are' }} above it, totalling {{ summary.big_expense_total|money }}.</p>
+        {% endif %}
+        {% else %}
+        <p class="empty-note">No expenses in this period.</p>
+        {% endif %}
+      </div>
+
+      <div class="sub-card">
+        <h3 title="Expenses with the same name recorded two or more times in this period">Repeat expenses (recurring)</h3>
+        {% if recurring %}
+        <ul class="key-list">
+          {% for item in recurring %}
+          <li><span>{{ item.name|title }} <span class="muted small">· {{ item.times_paid }}×, avg {{ item.average_amount|money }}</span></span>
+              <span class="num">{{ item.total_spent|money }}</span></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-note">No expense appears more than once in this period.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="empty">
+    <span class="empty-icon">{{ icon('chart', 22) }}</span>
+    <strong>No transactions in {{ period_title }}</strong>
+    <p>Charts are generated only from your real records. Choose another period or add transactions for this one.</p>
+    <a class="btn" href="{{ url_for('transactions') }}#add">{{ icon('plus') }} Add transaction</a>
+  </div>
+{% endif %}

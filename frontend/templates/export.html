@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Import & export{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Data</span>
+    <h1>Import &amp; export</h1>
+    <p>Save your records as a spreadsheet file (CSV), or add many records at once from one.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card" aria-labelledby="export-title">
+    <div class="card-header">
+      <div><h2 id="export-title">Export to CSV</h2><p>Download all income and expenses between two dates</p></div>
+    </div>
+    <form class="card-body" method="get" action="{{ url_for('export_download') }}" data-export-form>
+      <div class="form-grid">
+        <div class="field span-3">
+          <label for="start">Start date</label>
+          <input class="input" type="date" id="start" name="start" value="{{ start }}" min="1900-01-01" max="2100-12-31" required>
+        </div>
+        <div class="field span-3">
+          <label for="end">End date</label>
+          <input class="input" type="date" id="end" name="end" value="{{ end }}" min="1900-01-01" max="2100-12-31" required>
+        </div>
+        <div class="field span-6">
+          <span class="label" id="quick-label">Quick ranges</span>
+          <div class="toolbar" role="group" aria-labelledby="quick-label">
+            <button type="button" class="btn btn-sm" data-range="this-month">This month</button>
+            <button type="button" class="btn btn-sm" data-range="last-month">Last month</button>
+            <button type="button" class="btn btn-sm" data-range="this-year">This year</button>
+            {% if overview %}
+            <button type="button" class="btn btn-sm" data-range="all" data-first="{{ overview.first_date.isoformat() }}" data-last="{{ overview.last_date.isoformat() }}">All records</button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <p class="hint" id="export-help">The file includes: Transaction ID, Name, Amount, Type, Date, Time and Description. It opens in Excel, Google Sheets and LibreOffice.</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" aria-describedby="export-help">{{ icon('download') }} Download CSV</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="import-title">
+    <div class="card-header">
+      <div><h2 id="import-title">Import from CSV</h2><p>Add many records at once</p></div>
+    </div>
+    <form class="card-body" method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" data-loading-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="csv_file">CSV file</label>
+        <input class="input" type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" required aria-describedby="import-help">
+      </div>
+      <div class="prose small" id="import-help">
+        <p>Use the same columns as an exported file. Required: <strong>Name</strong>, <strong>Amount</strong>,
+          <strong>Type</strong> (Income or Expense) and <strong>Date</strong> (YYYY-MM-DD). Optional: <strong>Time</strong> (HH:MM) and <strong>Description</strong>.</p>
+        <p>Invalid and duplicate rows are skipped and reported. Maximum 5,000 rows or 1 MB.</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn">{{ icon('upload') }} Import records</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

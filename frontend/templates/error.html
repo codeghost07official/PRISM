@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="empty">
+    <span class="empty-icon">{{ icon('alert', 22) }}</span>
+    <span class="error-code">ERROR {{ code }}</span>
+    <strong>{{ title }}</strong>
+    <p>{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url_for('dashboard') if session.get('user_id') else url_for('auth.login') }}">
+      {{ 'Back to dashboard' if session.get('user_id') else 'Go to sign in' }}
+    </a>
+  </div>
+</section>
+{% endblock %}
