@@ -6,6 +6,7 @@ This file only connects web pages to the academic code:
     core/analysis.py  -> all Pandas, NumPy and Matplotlib
 
 Run locally:   python -m webapp.app
+On Render:     gunicorn webapp.app:app  (see render.yaml)
 """
 
 import logging
@@ -36,6 +37,8 @@ app = Flask(__name__,
 
 secret_key = os.environ.get("SECRET_KEY")
 if not secret_key:
+    if "RENDER" in os.environ:  # each server process would get a different key and log users out
+        raise RuntimeError("Set the SECRET_KEY environment variable in the Render dashboard.")
     logger.warning("SECRET_KEY is not set - using a temporary key (sessions reset on restart).")
     secret_key = secrets.token_hex(32)
 
@@ -73,8 +76,8 @@ def before_each_request():
         return None
     if not os.environ.get("DATABASE_URL", "").strip():
         return error_page(503, "Database not configured",
-                          "PRISM is not connected to a database yet. Add your Neon connection "
-                          "string as DATABASE_URL in the .env file in the project folder, "
+                          "PRISM is not connected to a database yet. Set DATABASE_URL to your Neon "
+                          "connection string (in the .env file, or in the Render dashboard), "
                           "then restart the app.")
     if not app.config["SCHEMA_READY"]:
         database.create_tables()  # CREATE TABLE IF NOT EXISTS - runs once per server start

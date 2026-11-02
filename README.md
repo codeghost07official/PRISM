@@ -51,6 +51,7 @@ Charts are only drawn from real data. If a period has no records, or too few for
 | Web framework | Flask |
 | Database | PostgreSQL on Neon |
 | Frontend | HTML5, CSS3, JavaScript (no frameworks, no external CDNs) |
+| Web hosting | Render (Gunicorn server) |
 | Database hosting | Neon |
 
 ## 5. Project structure
@@ -71,6 +72,7 @@ PRISM/
 │
 ├── requirements.txt         ← Python dependencies (install manually)
 ├── .env.example             ← environment variable template
+├── render.yaml              ← Render deployment settings
 ├── README.md · LICENSE · .gitignore
 └── venv/                    ← existing Python 3.12 virtual environment (not committed)
 ```
@@ -249,7 +251,7 @@ Edit `.env` and set:
 |---|---|
 | `DATABASE_URL` | your Neon connection string (keep `?sslmode=require`) |
 | `SECRET_KEY` | a long random string: `python -c "import secrets; print(secrets.token_hex(32))"` |
-| `SESSION_COOKIE_SECURE` | `false` locally |
+| `SESSION_COOKIE_SECURE` | `false` locally (`true` on Render) |
 | `TIMEZONE_OFFSET_MINUTES` | `330` for India (UTC+5:30) |
 | `FLASK_DEBUG` | `true` only while developing |
 
@@ -273,10 +275,48 @@ depends on the distance to the database: each query makes one trip to the Neon r
 the region closest to you when creating the project. The first page after a long idle period is
 slower because Neon has to wake up and PRISM has to reconnect.
 
-## 10. Deployment
+## 10. Deploying to Render
 
-PRISM currently runs locally. Online deployment (Render web service + Neon database) will be
-added in a later step.
+The web app runs on Render's free tier and the database stays on Neon. `render.yaml` holds all
+the settings. Render builds from GitHub, so push your latest commit first (`.env` stays on your
+computer because it is listed in `.gitignore`).
+
+1. Sign in at <https://render.com> and connect your GitHub account.
+2. Choose **New → Blueprint** and select the PRISM repository. Render reads `render.yaml`.
+3. When asked for `DATABASE_URL`, paste your Neon connection string (the same one as in `.env`).
+4. Click **Apply** and wait for the first build to finish.
+5. Open the `https://….onrender.com` address and sign in with your existing account. The
+   local app and the online app share the same Neon database, so your records are already there.
+
+To set it up by hand instead, create a **Web Service** with these settings:
+
+| Setting | Value |
+|---|---|
+| Runtime | Python |
+| Region | Ohio (the same area as a Neon `us-east-2` database) |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `gunicorn webapp.app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60` |
+| Health check path | `/about` |
+
+and these environment variables:
+
+| Variable | Value |
+|---|---|
+| `PYTHON_VERSION` | `3.12.0` |
+| `DATABASE_URL` | your Neon connection string |
+| `SECRET_KEY` | a long random string (the app refuses to start on Render without it) |
+| `SESSION_COOKIE_SECURE` | `true` |
+| `TIMEZONE_OFFSET_MINUTES` | `330` |
+
+Notes:
+
+- **Region:** keep the Render service in the same area as the Neon database. If your Neon project
+  is in another region, change `region` in `render.yaml` to the closest one.
+- **Updates:** every push to `main` deploys automatically.
+- **Sleep:** a free Render service sleeps after about 15 minutes without visitors, so the next
+  visit can take up to a minute. Neon also pauses when idle.
+- **Files:** charts are created in memory and CSV files are sent straight to the browser, so nothing
+  depends on Render's disk, which is wiped on every restart.
 
 ## 11. CSV format
 

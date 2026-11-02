@@ -13,5 +13,8 @@ matplotlib==3.9.2
 # PostgreSQL driver for Neon (CBSE Class XII, Unit 2)
 psycopg2-binary==2.9.10
 
+# Production web server used on Render (it does not run on Windows)
+gunicorn==23.0.0
+
 # Loads the local .env file during development
 python-dotenv==1.0.1

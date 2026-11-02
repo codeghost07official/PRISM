@@ -1,0 +1,21 @@
+# Render Blueprint for PRISM (free web service). The database lives on Neon.
+services:
+  - type: web
+    name: prism
+    runtime: python
+    plan: free
+    region: ohio             # same area as the Neon database (us-east-2), so queries are fast
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn webapp.app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /about  # a page that works without the database
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: DATABASE_URL
+        sync: false          # Render asks for your Neon connection string when you create the service
+      - key: SECRET_KEY
+        generateValue: true  # Render creates a long random value
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: TIMEZONE_OFFSET_MINUTES
+        value: "330"
