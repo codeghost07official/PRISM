@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Settings{% endblock %}
+{% block head %}
+<style nonce="{{ csp_nonce }}">{{ preview_css|join(' ')|safe }}</style>
+<noscript><style nonce="{{ csp_nonce }}">.studio-panel[hidden] { display: block !important; } .studio-tabs { display: none; }</style></noscript>
+<script src="{{ url_for('static', filename='settings-tree.js') }}"></script>
+<script src="{{ url_for('static', filename='customization.js') }}" defer></script>
+{% endblock %}
+
+{# A small picture of the application in each theme's own colours. #}
+{% macro theme_cards(items) %}
+<div class="theme-grid">
+  {% for key, theme in items.items() %}
+  <button type="submit" name="theme" value="{{ key }}" data-label="{{ theme.label }}" class="theme-card theme-preview-{{ key }}" aria-pressed="{{ 'true' if prefs.theme == key else 'false' }}">
+    <span class="theme-sample" aria-hidden="true">
+      <span class="theme-sample-rail"><span></span><span></span><span></span></span>
+      <span class="theme-sample-main">
+        <span class="theme-sample-panel">
+          <span class="theme-sample-line"></span>
+          <span class="theme-sample-line short"></span>
+        </span>
+        <span class="theme-sample-bars"><span></span><span></span><span></span><span></span><span></span></span>
+        <span class="theme-sample-button">Button</span>
+      </span>
+    </span>
+    <span class="theme-info">
+      <span class="theme-name">{{ theme.label }}<span class="theme-selected">{{ icon('check', 13) }} Active</span></span>
+      <span class="theme-description">{{ theme.description }}</span>
+      <span class="theme-effect">{{ theme.effect }}</span>
+    </span>
+  </button>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro image_section(kind, title, summary, wide) %}
+{% set url = ui.logo_url if kind == 'logo' else ui.banner_url %}
+<section class="card studio-card" id="{{ kind }}" aria-labelledby="{{ kind }}-title" data-section="{{ kind }}">
+  <h3 id="{{ kind }}-title">{{ title }}</h3>
+  <p class="studio-help">{{ summary }}</p>
+  <div class="image-current {{ 'wide' if wide else '' }}">
+    {% if url %}<img src="{{ url }}" alt="Your current {{ kind }}">{% else %}{{ icon('upload', 20) }}<span>No {{ kind }} yet</span>{% endif %}
+  </div>
+  <div class="image-actions">
+    <label class="file-button">
+      <span class="visually-hidden">Choose a {{ kind }} image</span>
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-crop-input
+             data-kind="{{ kind }}" data-title="{{ title }}" data-upload-url="{{ url_for('customization.save_image', kind=kind) }}"
+             data-shapes="{{ image_kinds[kind].shapes|tojson|forceescape }}" aria-describedby="{{ kind }}-help">
+      <span class="btn" aria-hidden="true">{{ icon('upload') }} {{ 'Replace' if url else 'Upload' }} {{ kind }}</span>
+    </label>
+    {% if url %}
+    <form method="post" action="{{ url_for('customization.remove_image', kind=kind) }}" data-loading-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-ghost">{{ icon('trash', 16) }} Remove</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="hint" id="{{ kind }}-help">JPG, PNG, WEBP or GIF, up to {{ max_image_mb }} MB. After choosing a file you can drag, zoom and crop it before saving.</p>
+  <p class="status-text is-error" data-crop-error="{{ kind }}" role="alert"></p>
+</section>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Your preferences</span>
+    <h1>Settings</h1>
+    <p>Appearance, personalization and your AI assistant, in one place.</p>
+  </div>
+</div>
+
+<div class="settings-layout">
+{% set settings_page = 'customization' %}{% include "_settings_tree.html" %}
+<div class="studio">
+  <div class="studio-main">
+    <div class="studio-tabs" role="tablist" aria-label="Customization categories" data-studio-tabs>
+      <button type="button" role="tab" id="tab-appearance" aria-controls="panel-appearance" aria-selected="true" data-tab="appearance">{{ icon('palette', 17) }}<span>Appearance</span></button>
+      <button type="button" role="tab" id="tab-accent" aria-controls="panel-accent" aria-selected="false" tabindex="-1" data-tab="accent">{{ icon('edit', 17) }}<span>Accent colour</span></button>
+      <button type="button" role="tab" id="tab-personalization" aria-controls="panel-personalization" aria-selected="false" tabindex="-1" data-tab="personalization">{{ icon('wallet', 17) }}<span>Personalization</span></button>
+    </div>
+
+    {# ---------------- Appearance ---------------- #}
+    <section class="studio-panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" tabindex="0">
+      <div class="studio-heading">
+        <h2>Appearance</h2>
+        <p>Choose a theme. It applies straight away and is saved to your account.</p>
+      </div>
+      <form method="post" action="{{ url_for('customization.save_theme') }}" data-theme-form id="themes">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div data-section="normal-themes">
+          <h3 class="subsection-title">Normal themes</h3>
+          <p class="studio-help">Clean everyday looks that use your own accent colour.</p>
+          {{ theme_cards(normal_themes) }}
+        </div>
+        <div data-section="special-themes">
+          <h3 class="subsection-title">Special themes</h3>
+          <p class="studio-help">Complete designs with their own colours, surfaces and gentle motion.</p>
+          {{ theme_cards(special_themes) }}
+        </div>
+        <p class="status-text" data-theme-status role="status"></p>
+      </form>
+
+      <form class="card studio-card motion-card" id="motion" data-section="theme-animations" method="post" action="{{ url_for('customization.save_seasonal') }}" data-theme-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="check-row">
+          <input type="checkbox" id="seasonal" name="seasonal" {% if prefs.seasonal %}checked{% endif %} data-auto-theme-submit aria-describedby="seasonal-help">
+          <div>
+            <label for="seasonal">Theme animations</label>
+            <p class="hint" id="seasonal-help">Moving light, particles, snow and fireworks behind the page. Turn this off for a still background. They always stay off if your device is set to reduce motion. The welcome message has its own pause button.</p>
+          </div>
+        </div>
+        <p class="status-text" data-theme-status role="status"></p>
+        <noscript><div class="form-actions"><button type="submit" class="btn">Save</button></div></noscript>
+      </form>
+
+      <section class="card studio-card" id="sound-effects" data-section="sound-effects" aria-labelledby="sound-title">
+        <div class="studio-card-title">
+          <h3 id="sound-title">Sound effects</h3>
+          <span class="state-pill is-saved" data-sound-state>On</span>
+        </div>
+        <p class="studio-help">Quiet sounds confirm what you do. Every result is also shown on screen, and your assistant's spoken replies are not affected.</p>
+        <div class="check-row sound-master">
+          <input type="checkbox" class="switch" id="sound_master" role="switch" data-sound-master {% if ui.sound_on %}checked{% endif %}>
+          <label for="sound_master">Play sound effects</label>
+        </div>
+        <div class="field sound-volume">
+          <label for="sound_volume">Volume</label>
+          <div class="speed-row">
+            <input type="range" id="sound_volume" min="0" max="100" step="5" value="{{ ui.sound_volume }}" data-sound-volume-control>
+            <output for="sound_volume" data-sound-output>{{ ui.sound_volume }}%</output>
+          </div>
+        </div>
+        <div class="form-actions"><button type="button" class="btn" data-sound-preview>{{ icon('volume', 16) }} Preview sound</button></div>
+        <p class="status-text" data-sound-status role="status"></p>
+      </section>
+    </section>
+
+    {# ---------------- Accent colour ---------------- #}
+    <section class="studio-panel" id="panel-accent" role="tabpanel" aria-labelledby="tab-accent" tabindex="0" hidden>
+      <div class="studio-heading">
+        <h2>Accent colour</h2>
+        <p>The colour of buttons, highlights, active items and parts of your charts.</p>
+      </div>
+      <div class="card studio-card">
+        <div class="locked-note" data-accent-locked {% if accent_allowed %}hidden{% endif %}>
+          <p><strong>Special themes keep their own designed colours.</strong> Switch to a normal theme to use your own accent.</p>
+          <div class="image-actions">
+            <button type="button" class="btn btn-sm" data-use-theme="dark">Use Dark</button>
+            <button type="button" class="btn btn-sm" data-use-theme="light">Use Light</button>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('customization.save_accent') }}" data-accent-form
+              data-preview-url="{{ url_for('customization.accent_preview') }}" data-theme="{{ prefs.theme }}" data-saved="{{ current_accent }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset class="plain" data-accent-fieldset {% if not accent_allowed %}disabled{% endif %}>
+            <legend class="visually-hidden">Choose an accent colour</legend>
+            <div class="accent-current">
+              <span class="accent-chip" data-accent-current aria-hidden="true"></span>
+              <div>
+                <span class="muted small" data-accent-for>Current colour</span>
+                <strong class="num" data-accent-value>{{ current_accent }}</strong>
+              </div>
+              <span class="state-pill is-saved" data-accent-state>Saved</span>
+            </div>
+            <div class="field">
+              <label for="accent-input">Colour code or name</label>
+              <div class="colour-inputs">
+                <input class="colour-picker" type="color" id="accent-picker" value="{{ current_accent }}" aria-label="Colour picker" title="Open the colour picker">
+                <input class="input" id="accent-input" name="accent" type="text" value="{{ current_accent }}" maxlength="30" spellcheck="false" autocomplete="off" aria-describedby="accent-help">
+              </div>
+              <p class="hint" id="accent-help">For example #0f766e, teal, purple or orange. Nothing is saved until you choose Apply colour.</p>
+            </div>
+            <div class="field">
+              <span class="label" id="swatches-label">Quick colours</span>
+              <div class="swatches" role="group" aria-labelledby="swatches-label">
+                {% for colour in common_colours %}
+                <button type="button" class="swatch" data-swatch="{{ colour }}" aria-label="Preview colour {{ colour }}" title="{{ colour }}"></button>
+                {% endfor %}
+              </div>
+            </div>
+            <p class="status-text" data-accent-status role="status"></p>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" data-accent-undo hidden>Cancel preview</button>
+              <button type="submit" class="btn" name="reset" value="1" formnovalidate>Reset to default</button>
+              <button type="submit" class="btn btn-primary">Apply colour</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </section>
+
+    {# ---------------- Personalization ---------------- #}
+    <section class="studio-panel" id="panel-personalization" role="tabpanel" aria-labelledby="tab-personalization" tabindex="0" hidden>
+      <div class="studio-heading">
+        <h2>Personalization</h2>
+        <p>Your name and images, shown around the application.</p>
+      </div>
+      <div class="stack">
+        <form class="card studio-card" id="display-name" data-section="display-name" method="post" action="{{ url_for('customization.save_name') }}" data-loading-form data-name-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="studio-card-title">
+            <h3>Display name</h3>
+            <span class="state-pill is-saved" data-name-state>Saved</span>
+          </div>
+          <p class="studio-help">Shown in the welcome message and around the app. It does not change your login.</p>
+          <div class="field">
+            <label for="display_name">Your name <span class="optional">(optional)</span></label>
+            <input class="input" id="display_name" name="display_name" type="text" maxlength="{{ max_name }}" value="{{ prefs.name }}"
+                   autocomplete="name" aria-describedby="display-name-help" data-saved="{{ prefs.name }}">
+            <p class="hint" id="display-name-help">Up to {{ max_name }} characters. Leave empty to use your username, {{ session.username }}.</p>
+          </div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Save name</button></div>
+        </form>
+        <div class="grid-2">
+          {{ image_section('logo', 'Logo', 'Shown beside your name and in the app branding.', false) }}
+          {{ image_section('banner', 'Banner', 'A slim image shown on your dashboard and profile.', true) }}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  {# ---------------- Always-visible preview ---------------- #}
+  <aside class="studio-preview" aria-label="Live preview">
+    <h2 class="studio-preview-title">Live preview</h2>
+    <div class="card profile-card">
+      {% if ui.banner_url %}<img class="user-banner" src="{{ ui.banner_url }}" alt="Your banner">{% else %}<div class="profile-empty-banner"></div>{% endif %}
+      <div class="profile-row">
+        <span class="avatar" aria-hidden="true">{% if ui.logo_url %}<img src="{{ ui.logo_url }}" alt="">{% else %}<span data-profile-initial>{{ ui.display_name[:1] }}</span>{% endif %}</span>
+        <div>
+          <strong data-profile-name data-fallback="{{ session.username }}">{{ ui.display_name }}</strong>
+          <span class="muted">Signed in as {{ session.username }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="card preview-sample" aria-hidden="true">
+      <span class="muted small">Current balance</span>
+      <span class="preview-amount">₹1,24,500.00</span>
+      <span class="preview-bars"><span class="income"></span><span class="expense"></span><span class="income"></span><span class="expense"></span><span class="income"></span><span class="expense"></span></span>
+      <span class="preview-row"><span class="btn btn-primary btn-sm">Button</span><span class="chip">Selected</span><span class="sample-link">Link</span></span>
+    </div>
+    <p class="preview-note">Theme: <strong data-active-theme>{{ active_theme_label }}</strong></p>
+  </aside>
+</div>
+</div>
+
+<dialog id="crop-dialog" class="cropper" aria-labelledby="crop-title">
+  <div class="dialog-header">
+    <h2 id="crop-title">Crop image</h2>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="Close" title="Close">{{ icon('close') }}</button>
+  </div>
+  <div class="dialog-body">
+    <canvas class="crop-canvas" id="crop-canvas" width="640" height="360" tabindex="0" role="application"
+            aria-label="Crop area. Press the arrow keys to move the image, and plus or minus to zoom."></canvas>
+    <div class="crop-controls">
+      <fieldset class="field">
+        <legend>Shape</legend>
+        <div class="segmented" id="crop-shapes"></div>
+      </fieldset>
+      <div class="crop-row">
+        <div class="field crop-zoom">
+          <label for="crop-zoom">Zoom</label>
+          <input type="range" id="crop-zoom" min="0" max="100" value="0">
+        </div>
+        <div class="crop-move" role="group" aria-label="Move image">
+          <button type="button" class="icon-btn" data-crop-move="-1,0" aria-label="Move image left" title="Move left">{{ icon('left') }}</button>
+          <button type="button" class="icon-btn" data-crop-move="1,0" aria-label="Move image right" title="Move right">{{ icon('right') }}</button>
+          <button type="button" class="icon-btn" data-crop-move="0,-1" aria-label="Move image up" title="Move up">{{ icon('up') }}</button>
+          <button type="button" class="icon-btn" data-crop-move="0,1" aria-label="Move image down" title="Move down">{{ icon('down') }}</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">Result</span>
+        <canvas class="crop-preview" id="crop-preview" aria-hidden="true"></canvas>
+      </div>
+      <p class="status-text is-error" id="crop-status" role="alert"></p>
+    </div>
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+    <button type="button" class="btn btn-primary" id="crop-save">Save</button>
+  </div>
+  <input type="hidden" id="crop-csrf" value="{{ csrf_token() }}">
+</dialog>
+<noscript><p class="hint">Uploading a logo or banner needs JavaScript, because the image is cropped in your browser first.</p></noscript>
+{% endblock %}

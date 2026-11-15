@@ -1,0 +1,77 @@
+{% from "_macros.html" import icon %}
+{# The floating assistant, included on every signed-in page. #}
+<div class="chat-root" data-chat data-base="{{ url_for('chatbot.message')[:-8] }}" data-rate="{{ chat.rate }}"
+     data-owner="{{ session.user_id }}" data-speech="{{ 'on' if chat.speech else 'off' }}" data-ready="{{ 'no' if chat.problem else 'yes' }}">
+  <input type="hidden" data-chat-csrf value="{{ csrf_token() }}">
+
+  <button type="button" class="chat-launcher" data-chat-launcher aria-expanded="false" aria-controls="chat-panel" aria-label="Open {{ chat.name }}, your assistant" title="{{ chat.name }}">
+    <img src="{{ chat.avatar }}" alt="" data-chat-avatar>
+    {% if not chat.problem %}<span class="chat-presence" aria-hidden="true"></span>{% endif %}
+  </button>
+
+  <section class="chat-panel" id="chat-panel" role="dialog" aria-label="{{ chat.name }} assistant" data-chat-panel hidden>
+    <header class="chat-header">
+      <img class="chat-avatar" src="{{ chat.avatar }}" alt="" data-chat-avatar>
+      <div class="chat-identity">
+        <strong data-chat-name>{{ chat.name }}</strong>
+        <span class="chat-status-line">
+          <span class="chat-status {{ 'is-off' if chat.problem else 'is-ready' }}" data-chat-status>{{ 'Not set up' if chat.problem else 'Ready' }}</span>
+          <span class="chat-provider" data-chat-provider title="AI provider">{{ chat.provider_label }}</span>
+        </span>
+      </div>
+      <button type="button" class="icon-btn" data-chat-new aria-label="Start a new conversation" title="New conversation">{{ icon('plus', 18) }}</button>
+      <button type="button" class="icon-btn" data-chat-history aria-label="Show conversation history" title="Conversation history" aria-expanded="false">{{ icon('list', 18) }}</button>
+      <a class="icon-btn" href="{{ url_for('chatbot.settings_page') }}" aria-label="Chatbot Settings" title="Chatbot Settings">{{ icon('palette', 18) }}</a>
+      <button type="button" class="icon-btn" data-chat-close aria-label="Close assistant" title="Close">{{ icon('close', 18) }}</button>
+    </header>
+
+    {% if chat.problem %}<p class="chat-config" role="alert">{{ chat.problem }}</p>{% endif %}
+
+    <div class="chat-history" data-chat-history-view hidden>
+      <div class="chat-history-head">
+        <h2>Conversations</h2>
+        <button type="button" class="btn btn-sm btn-ghost" data-chat-clear>{{ icon('trash', 15) }} Clear all</button>
+      </div>
+      <ul class="chat-history-list" data-chat-history-list></ul>
+    </div>
+
+    <div class="chat-log" data-chat-log role="log" aria-live="polite" aria-label="Conversation" tabindex="0">
+      <div class="chat-welcome" data-chat-welcome>
+        <img src="{{ chat.avatar }}" alt="" data-chat-avatar>
+        <p><strong>Hi, I'm <span data-chat-name>{{ chat.name }}</span>.</strong> Ask me about your spending, savings or goals.</p>
+        <div class="chat-suggestions">
+          <button type="button" data-chat-suggest>How much did I spend this month?</button>
+          <button type="button" data-chat-suggest>Where am I spending the most?</button>
+          <button type="button" data-chat-suggest>How much can I safely set aside?</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-voicebar" data-chat-voicebar hidden>
+      <span class="chat-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span data-chat-voice-label role="status">Speaking</span>
+      <button type="button" class="btn btn-sm" data-chat-play hidden>{{ icon('play', 14) }} Play audio</button>
+      <button type="button" class="icon-btn" data-chat-pause aria-label="Pause speech" title="Pause">{{ icon('pause', 16) }}</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-chat-stop>Stop speaking</button>
+    </div>
+
+    <p class="chat-error" data-chat-error role="alert" hidden></p>
+
+    <form class="chat-compose" data-chat-form>
+      <label class="visually-hidden" for="chat-input">Message to {{ chat.name }}</label>
+      <textarea id="chat-input" class="input" data-chat-input rows="1" maxlength="4000" placeholder="Type a message" {% if chat.problem %}disabled{% endif %}></textarea>
+      <button type="button" class="icon-btn chat-mic" data-chat-mic aria-pressed="false" aria-label="Record a voice message" title="Speak instead of typing" {% if chat.problem %}disabled{% endif %}>{{ icon('mic', 19) }}</button>
+      <button type="submit" class="btn btn-primary chat-send" data-chat-send aria-label="Send message" title="Send" {% if chat.problem %}disabled{% endif %}>{{ icon('send', 18) }}</button>
+    </form>
+    <p class="chat-recording" data-chat-recording role="status" hidden><span class="chat-rec-dot" aria-hidden="true"></span> <span data-chat-recording-text>Recording</span></p>
+  </section>
+
+  <dialog class="small" data-chat-confirm aria-labelledby="chat-confirm-title">
+    <div class="dialog-header"><h2 id="chat-confirm-title" data-chat-confirm-title>Are you sure?</h2></div>
+    <div class="dialog-body"><p data-chat-confirm-text></p></div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-chat-confirm-no autofocus>Cancel</button>
+      <button type="button" class="btn btn-danger" data-chat-confirm-yes>Delete</button>
+    </div>
+  </dialog>
+</div>

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Insights</span>
+    <h1>Analytics</h1>
+    <p>Charts, comparisons and trends from your own records.</p>
+  </div>
+</div>
+
+<div class="stack">
+  <div class="grid-2">
+    {# ---------------- All-time income vs expense comparison ---------------- #}
+    <section class="card" aria-labelledby="ratio-title">
+      <div class="card-header"><div><h2 id="ratio-title">Income vs expenses</h2><p>All time</p></div></div>
+      <div class="card-body">
+        {% if totals.spent_ratio is not none %}
+          <p class="small muted">Share of income spent</p>
+          <p class="stat-value num">{{ '%.1f'|format(totals.spent_ratio) }}%</p>
+          <progress class="meter {{ 'over' if totals.spent_ratio > 100 else '' }}" max="100"
+                    value="{{ [totals.spent_ratio, 100]|min }}"
+                    aria-label="Share of income spent">{{ '%.1f'|format(totals.spent_ratio) }}%</progress>
+          <p class="small muted">Out of every ₹100 you earned, you spent ₹{{ '%.0f'|format(totals.spent_ratio) }}.</p>
+          <ul class="key-list">
+            <li><span><span class="dot income" aria-hidden="true"></span> Earned</span><span class="num">{{ totals.income|money }}</span></li>
+            <li><span><span class="dot expense" aria-hidden="true"></span> Spent</span><span class="num">{{ totals.expense|money }}</span></li>
+            <li><span>{{ 'Saved' if totals.balance >= 0 else 'Overspent' }}</span>
+                <span class="num {{ 'income-text' if totals.balance >= 0 else 'expense-text' }}">{{ totals.balance|money }}</span></li>
+          </ul>
+        {% elif totals.expense_count %}
+          <p class="muted small">You have recorded expenses of {{ totals.expense|money }} but no income yet, so a comparison is not possible.</p>
+        {% else %}
+          <p class="muted small">Add income and expenses to compare them here.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {# ---------------- All-time averages and largest amounts ---------------- #}
+    <section class="card" aria-labelledby="alltime-title">
+      <div class="card-header"><div><h2 id="alltime-title">Averages and largest amounts</h2><p>All time</p></div></div>
+      <div class="card-body">
+        {% if totals.income_count or totals.expense_count %}
+        <ul class="key-list">
+          <li><span><span class="dot income" aria-hidden="true"></span> Income entries</span><span class="num">{{ totals.income_count }}</span></li>
+          {% if totals.income_count %}
+          <li><span>Average income</span><span class="num">{{ totals.income_average|money }}</span></li>
+          <li><span>Largest income</span><span class="num">{{ totals.income_largest|money }}</span></li>
+          {% endif %}
+          <li><span><span class="dot expense" aria-hidden="true"></span> Expense entries</span><span class="num">{{ totals.expense_count }}</span></li>
+          {% if totals.expense_count %}
+          <li><span>Average expense</span><span class="num">{{ totals.expense_average|money }}</span></li>
+          <li><span>Largest expense</span><span class="num">{{ totals.expense_largest|money }}</span></li>
+          {% endif %}
+        </ul>
+        {% else %}
+          <p class="muted small">Add income and expenses to see these figures.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {# ---------------- Period analytics: fetched separately by app.js ---------------- #}
+  <section class="card analytics is-loading" id="analytics" aria-label="Analytics" data-analytics-src="{{ url_for('dashboard_analytics') }}">
+    <div class="loading-indicator"><span class="spinner" aria-hidden="true"></span> Preparing your charts…</div>
+    <p class="visually-hidden" role="status" data-analytics-status></p>
+    <div class="analytics-body" data-analytics-body></div>
+    <div class="empty" data-analytics-error hidden>
+      <span class="empty-icon">{{ icon('alert', 22) }}</span>
+      <strong>The charts could not be loaded</strong>
+      <p>Check your connection and try again.</p>
+      <button type="button" class="btn" data-analytics-retry>Try again</button>
+    </div>
+    <noscript><div class="empty"><strong>Charts need JavaScript</strong><p>Turn on JavaScript in your browser to see the charts.</p></div></noscript>
+  </section>
+</div>
+{% endblock %}

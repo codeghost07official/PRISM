@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Settings{% endblock %}
+{% block head %}
+<noscript><style nonce="{{ csp_nonce }}">.studio-panel[hidden] { display: block !important; } .studio-tabs { display: none; }</style></noscript>
+<script src="{{ url_for('static', filename='settings-tree.js') }}"></script>
+<script src="{{ url_for('static', filename='chatbot-settings.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Your preferences</span>
+    <h1>Settings</h1>
+    <p>Appearance, personalization and your AI assistant, in one place.</p>
+  </div>
+</div>
+
+{% if problem %}<div class="flashes"><div class="flash error" role="alert">{{ icon('alert') }}<p>{{ problem }}</p></div></div>{% endif %}
+
+<div class="settings-layout">
+{% set settings_page = 'assistant' %}{% include "_settings_tree.html" %}
+<div class="studio" data-settings-root data-base="{{ url_for('chatbot.settings_page') }}">
+  <div class="studio-main">
+    <div class="studio-tabs" role="tablist" aria-label="Chatbot Settings categories">
+      {% for key, label in [('identity', 'Identity'), ('personality', 'Personality'), ('voice', 'Voice'), ('memory', 'Memory'), ('privacy', 'Privacy'), ('provider', 'AI Provider')] %}
+      <button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" {% if not loop.first %}tabindex="-1"{% endif %} data-tab="{{ key }}"><span>{{ label }}</span></button>
+      {% endfor %}
+    </div>
+
+    {# ---------------- Identity ---------------- #}
+    <section class="studio-panel" id="panel-identity" role="tabpanel" aria-labelledby="tab-identity" tabindex="0">
+      <div class="studio-heading"><h2>Identity</h2><p>The name and face of your assistant, and what it calls you.</p></div>
+      <form class="card studio-card" action="{{ url_for('chatbot.save_identity') }}" data-settings-form novalidate>
+        <div class="form-grid">
+          <div class="field span-3" data-section="chatbot-identity">
+            <label for="bot_name">Assistant's name <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="bot_name" name="bot_name" maxlength="{{ max_name }}" required value="{{ settings.bot_name }}" data-preview="name">
+          </div>
+          <div class="field span-3" data-section="preferred-name">
+            <label for="user_address">What it calls you <span class="optional">(optional)</span></label>
+            <input class="input" id="user_address" name="user_address" maxlength="{{ max_name }}" value="{{ settings.user_address }}" placeholder="For example Boss" aria-describedby="address-help" data-preview="address">
+            <p class="hint" id="address-help">Used only by the assistant. Separate from your login and display name.</p>
+          </div>
+        </div>
+        <fieldset class="field identity-avatars" data-section="chatbot-identity">
+          <legend>Built-in avatars</legend>
+          <div class="avatar-grid">
+            {% for key, label in avatars.items() %}
+            <div>
+              <input type="radio" name="avatar_choice" id="avatar-{{ key }}" value="{{ key }}" data-avatar-src="{{ url_for('static', filename='avatars/' ~ key ~ '.svg') }}" {% if settings.avatar_choice == key %}checked{% endif %}>
+              <label for="avatar-{{ key }}"><img src="{{ url_for('static', filename='avatars/' ~ key ~ '.svg') }}" alt="">{{ label }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="settings-actions">
+          <span class="state-pill is-saved" data-state>Saved</span>
+          <button type="submit" class="btn btn-primary">Save identity</button>
+        </div>
+        <p class="status-text" data-status role="status"></p>
+      </form>
+
+      <section class="card studio-card" aria-labelledby="upload-title" data-section="chatbot-identity">
+        <h3 id="upload-title">Your own avatar</h3>
+        <p class="studio-help">An uploaded picture is used instead of a built-in avatar. It is cropped to a centred square.</p>
+        <div class="image-actions">
+          <label class="file-button">
+            <span class="visually-hidden">Choose an avatar image</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-upload aria-describedby="avatar-help">
+            <span class="btn" aria-hidden="true">{{ icon('upload') }} {{ 'Replace' if settings.avatar_version else 'Upload' }} avatar</span>
+          </label>
+          <button type="button" class="btn btn-ghost" data-avatar-remove {% if not settings.avatar_version %}hidden{% endif %}>{{ icon('trash', 16) }} Remove</button>
+        </div>
+        <p class="hint" id="avatar-help">JPG, PNG, WEBP or GIF, up to 4 MB.</p>
+        <p class="status-text" data-avatar-status role="status"></p>
+      </section>
+    </section>
+
+    {# ---------------- Personality ---------------- #}
+    <section class="studio-panel" id="panel-personality" role="tabpanel" aria-labelledby="tab-personality" tabindex="0" hidden>
+      <div class="studio-heading"><h2>Personality</h2><p>How your assistant speaks to you. Its facts and figures stay the same.</p></div>
+      <form class="card studio-card" action="{{ url_for('chatbot.save_personality') }}" data-settings-form data-personality-form>
+        <fieldset class="field" data-section="personality-presets">
+          <legend>Choose a personality</legend>
+          <div class="preset-grid">
+            {% for key, preset in presets.items() %}
+            <div>
+              <input type="radio" name="preset" id="preset-{{ key }}" value="{{ key }}" data-sample="{{ preset.sample }}" {% if settings.preset == key %}checked{% endif %}>
+              <label for="preset-{{ key }}"><strong>{{ preset.label }}</strong><span>{{ preset.summary }}</span></label>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="preset-sample" role="status"><span class="muted">How it sounds</span><span data-preset-sample></span></div>
+        <div class="field custom-field" data-section="custom-instructions">
+          <label for="custom_instructions">Custom instructions <span class="optional">(optional)</span></label>
+          <textarea class="input" id="custom_instructions" name="custom_instructions" rows="4" maxlength="{{ max_instructions }}" placeholder="For example: Always suggest one practical way to save money." aria-describedby="instructions-help instructions-count" data-counter="instructions-count">{{ settings.custom_instructions }}</textarea>
+          <p class="hint" id="instructions-help">These adjust your assistant's tone, length and format, on top of the personality above. They cannot change its safety rules, or give it access to other people's data or the ability to change your records.</p>
+          <p class="hint" id="instructions-count"></p>
+        </div>
+        <div class="settings-actions">
+          <span class="state-pill is-saved" data-state>Saved</span>
+          <button type="button" class="btn btn-ghost" data-clear-instructions data-section="custom-instructions">Back to the personality only</button>
+          <button type="button" class="btn" data-preview-style {% if problem %}disabled{% endif %}>Try it live</button>
+          <button type="submit" class="btn btn-primary">Save personality</button>
+        </div>
+        <p class="status-text" data-status role="status"></p>
+      </form>
+    </section>
+
+    {# ---------------- Voice ---------------- #}
+    <section class="studio-panel" id="panel-voice" role="tabpanel" aria-labelledby="tab-voice" tabindex="0" hidden>
+      <div class="studio-heading"><h2>Voice</h2><p>Replies are read aloud as well as written. Text is always available.</p></div>
+      <form class="card studio-card" action="{{ url_for('chatbot.save_voice') }}" data-settings-form>
+        <div class="check-row">
+          <input type="checkbox" id="speech_enabled" name="speech_enabled" {% if settings.speech_enabled %}checked{% endif %}>
+          <label for="speech_enabled">Read replies aloud automatically</label>
+        </div>
+        <div class="form-grid voice-grid">
+          <div class="field span-3">
+            <label for="voice">Voice</label>
+            <select class="input" id="voice" name="voice">
+              {% for voice in voices %}<option value="{{ voice }}" {% if settings.voice == voice %}selected{% endif %}>{{ voice }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field span-3">
+            <label for="speech_rate">Speed</label>
+            <div class="speed-row">
+              <input type="range" id="speech_rate" name="speech_rate" min="0.75" max="1.5" step="0.05" value="{{ settings.speech_rate }}">
+              <output for="speech_rate" data-rate-label>{{ settings.speech_rate }}×</output>
+            </div>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <span class="state-pill is-saved" data-state>Saved</span>
+          <button type="button" class="btn" data-voice-preview {% if problem %}disabled{% endif %}>{{ icon('play', 15) }} Preview voice</button>
+          <button type="submit" class="btn btn-primary">Save voice</button>
+        </div>
+        <p class="status-text" data-status role="status"></p>
+      </form>
+    </section>
+
+    {# ---------------- Memory ---------------- #}
+    <section class="studio-panel" id="panel-memory" role="tabpanel" aria-labelledby="tab-memory" tabindex="0" hidden>
+      <div class="studio-heading"><h2>Memory</h2><p>What your assistant has learned about you. You stay in control of all of it.</p></div>
+      <form class="card studio-card" method="post" action="{{ url_for('chatbot.set_memory') }}" data-memory-toggle data-section="memory-controls">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="check-row">
+          <input type="checkbox" id="memory_enabled" name="memory_enabled" {% if settings.memory_enabled %}checked{% endif %} aria-describedby="memory-help">
+          <div>
+            <label for="memory_enabled">Long-term memory</label>
+            <p class="hint" id="memory-help">When off, your assistant neither saves nor uses memories. Existing ones stay here until you delete them.</p>
+          </div>
+        </div>
+        <noscript><div class="form-actions"><button class="btn" type="submit">Save</button></div></noscript>
+      </form>
+
+      <section class="card studio-card" aria-labelledby="memories-title" data-section="saved-memories" data-memories-list data-src="{{ url_for('chatbot.settings_memories') }}">
+        {% include "_chatbot_memories.html" %}
+      </section>
+
+      <section class="card studio-card" aria-labelledby="history-title" data-section="conversation-history">
+        <div class="studio-card-title">
+          <h3 id="history-title">Your conversations</h3>
+          <button type="button" class="btn btn-sm btn-ghost" data-history-clear hidden>{{ icon('trash', 15) }} Clear all</button>
+        </div>
+        <p class="studio-help">The same conversations as the assistant panel. Open one to continue where you left off.</p>
+        <div data-history-list><p class="muted small">Loading your conversations…</p></div>
+        <p class="status-text is-error" data-history-error role="alert"></p>
+      </section>
+    </section>
+
+    {# ---------------- AI provider ---------------- #}
+    <section class="studio-panel" id="panel-provider" role="tabpanel" aria-labelledby="tab-provider" tabindex="0" hidden
+             data-provider-panel data-status-url="{{ url_for('chatbot.provider_status') }}">
+      <div class="studio-heading"><h2>AI provider</h2><p>Choose which AI answers your questions.</p></div>
+      <section class="card studio-card" aria-labelledby="provider-status-title">
+        <div class="studio-card-title">
+          <h3 id="provider-status-title">Status</h3>
+          <button type="button" class="btn btn-sm btn-ghost" data-provider-refresh>{{ icon('refresh', 15) }} Check again</button>
+        </div>
+        <ul class="provider-status" aria-live="polite">
+          <li><span class="provider-dot" data-gemini-dot aria-hidden="true"></span><strong>Gemini</strong><span data-gemini-text>Checking…</span></li>
+          <li><span class="provider-dot" data-ollama-dot aria-hidden="true"></span><strong>Ollama</strong><span data-ollama-text>Checking…</span></li>
+        </ul>
+        <p class="hint">Now using: <strong data-provider-current>{{ provider_label }}</strong></p>
+      </section>
+      <form class="card studio-card" action="{{ url_for('chatbot.save_provider') }}" data-settings-form data-provider-form>
+        <fieldset class="field">
+          <legend>Provider</legend>
+          <div class="preset-grid">
+            {% for key, (label, summary) in providers.items() %}
+            <div>
+              <input type="radio" name="ai_provider" id="provider-{{ key }}" value="{{ key }}" {% if settings.ai_provider == key %}checked{% endif %}>
+              <label for="provider-{{ key }}"><strong>{{ label }}{% if key == 'gemini' %} <span class="muted">(default)</span>{% endif %}</strong><span>{{ summary }}</span></label>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="field provider-model" data-provider-model>
+          <label for="ollama_model">Local model</label>
+          <select class="input" id="ollama_model" name="ollama_model" aria-describedby="model-help">
+            {% for key, label in local_models.items() %}<option value="{{ key }}" data-label="{{ label }}" {% if settings.ollama_model == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <p class="hint" id="model-help">Used by Ollama, and by Automatic when Gemini can't be reached. Llama 3.2 is faster; Llama 3 is larger. Nothing is ever downloaded.</p>
+        </div>
+        <div class="settings-actions">
+          <span class="state-pill is-saved" data-state>Saved</span>
+          <button type="submit" class="btn btn-primary">Save provider</button>
+        </div>
+        <p class="status-text" data-status role="status"></p>
+      </form>
+      <p class="hint provider-note">Spoken replies, voice input and "Try it live" use Gemini, so they need the internet. Written chat with Ollama works offline. Your conversations and memories are shared by both.</p>
+    </section>
+
+    {# ---------------- Privacy ---------------- #}
+    <section class="studio-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" tabindex="0" hidden>
+      <div class="studio-heading"><h2>Privacy</h2><p>What leaves this application, and what does not.</p></div>
+      <div class="card studio-card">
+        <p class="privacy-note"><strong>Your messages and relevant financial figures are sent to Google's Gemini API</strong> so that your assistant can answer. Your API key stays on the server.</p>
+        <ul class="privacy-list">
+          <li>Sent: your message, recent conversation, memories relevant to it, and calculated figures or matching records from your own transactions.</li>
+          <li>Not sent: your email, username, password, or anyone else's data.</li>
+          <li>Requests ask Google not to store the conversation. Google's own terms for your Gemini API plan still apply.</li>
+          <li>Voice recordings are not saved here. Each one is sent to Google once for transcription, with storage turned off.</li>
+          <li>Your assistant can only read your records. It cannot add, change or delete anything.</li>
+          <li>Card numbers and API keys are removed from messages. Passwords, PINs and ID numbers are never saved as memories.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <aside class="studio-preview" aria-label="Live preview" data-section="chatbot-identity preferred-name">
+    <h2 class="studio-preview-title">Live preview</h2>
+    <div class="card bot-preview-card">
+      <img src="{{ avatar_url }}" alt="" data-bot-preview-avatar>
+      <strong data-bot-preview-name>{{ settings.bot_name }}</strong>
+      <p>“Hello<span data-bot-preview-address>{% if settings.user_address %}, {{ settings.user_address }}{% endif %}</span>. How can I help with your money today?”</p>
+    </div>
+  </aside>
+</div>
+</div>
+
+<dialog class="small" data-history-confirm aria-labelledby="history-confirm-title">
+  <div class="dialog-header"><h2 id="history-confirm-title" data-history-confirm-title>Are you sure?</h2></div>
+  <div class="dialog-body"><p data-history-confirm-text></p></div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-ghost" data-history-confirm-no autofocus>Cancel</button>
+    <button type="button" class="btn btn-danger" data-history-confirm-yes>Delete</button>
+  </div>
+</dialog>
+
+<dialog class="small" data-clear-memories aria-labelledby="clear-memories-title">
+  <form method="post" action="{{ url_for('chatbot.clear_memories') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="confirm" value="yes">
+    <div class="dialog-header"><h2 id="clear-memories-title">Clear all memories?</h2></div>
+    <div class="dialog-body"><p>Everything your assistant has learned about you will be permanently deleted. Your conversations and financial records are not affected.</p></div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog autofocus>Cancel</button>
+      <button type="submit" class="btn btn-danger">Clear all</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

@@ -7,15 +7,16 @@
 <div class="card-header">
   <div>
     <h2 id="analytics-title" tabindex="-1">Analytics · {{ period_title }}</h2>
-    <p>{{ start|nicedate }}{% if start != end %} – {{ end|nicedate }}{% endif %} · processed with Pandas, drawn with Matplotlib</p>
+    <p>{{ start|nicedate }}{% if start != end %} – {{ end|nicedate }}{% endif %} · calculated from your own records</p>
   </div>
-  <form class="period-form" method="get" action="{{ url_for('dashboard') }}" data-period-form>
-    <div class="segmented" role="radiogroup" aria-label="Time range">
+  <form class="period-form" method="get" action="{{ url_for('analytics_page') }}" data-period-form>
+    <fieldset class="segmented">
+      <legend class="visually-hidden">Time range</legend>
       {% for value, label in [('day', 'Day'), ('month', 'Month'), ('year', 'Year')] %}
       <input type="radio" id="period-{{ value }}" name="period" value="{{ value }}" {% if period == value %}checked{% endif %}>
       <label for="period-{{ value }}">{{ label }}</label>
       {% endfor %}
-    </div>
+    </fieldset>
     <label class="visually-hidden" for="pick-day">Day</label>
     <input class="input" type="date" id="pick-day" name="day" value="{{ reference.isoformat() }}" data-period-input="day" {% if period != 'day' %}hidden disabled{% endif %}>
     <label class="visually-hidden" for="pick-month">Month</label>
@@ -55,28 +56,33 @@
   </dl>
 
   <div class="charts">
+    {% set step = {'day': 'hour', 'month': 'day', 'year': 'month'}[period] %}
+    {% set totals_text = 'Income ' ~ summary.income|money ~ ', expenses ' ~ summary.expense|money ~ ', left over ' ~ summary.net|money ~ '.' %}
+    {% set biggest_text = ('Largest single expense: ' ~ summary.largest_expense_name ~ ', ' ~ summary.largest_expense_amount|money ~ '.') if summary.expense_count else '' %}
     {% set chart_info = [
-      ('spent_vs_left', 'Spent vs left over', 'The whole circle is your income. The slices show how much was spent and how much is left.', 'third', no_income),
-      ('expense_share', 'Where your money went', 'A bigger slice means more of your money went there.', 'third', no_expenses),
-      ('income_share', 'Where your money came from', 'A bigger slice means more of your money came from there.', 'third', no_income),
-      ('comparison', 'Money in vs money out', 'Bar graph: green bars are money in, orange bars are money out.', 'wide', ''),
-      ('trend', 'How your money added up', 'Line plot: lines going up show totals growing. The dashed line is what is left over.', 'wide', ''),
-      ('distribution', 'Spending by name', 'Bar graph: the longest bar is what you spent the most on.', 'half', no_expenses),
-      ('histogram', 'Expense sizes', 'Histogram: tall bars show the amounts you spend most often.', 'half',
-       'Needs at least %d expenses in this period (currently %d).'|format(analytics.min_expenses_for_histogram, summary.expense_count)),
+      ('spent_vs_left', 'Pie Chart', 'Income Spent vs Left Over', 'Shows how much of your income was spent and how much remains.', 'third', no_income, totals_text),
+      ('expense_share', 'Pie Chart', 'Expense Distribution', 'Shows how your total expenses are divided among expense names.', 'third', no_expenses, totals_text ~ ' ' ~ biggest_text),
+      ('income_share', 'Pie Chart', 'Income Sources', 'Shows how your total income is divided among its sources.', 'third', no_income, 'Total income ' ~ summary.income|money ~ '.'),
+      ('comparison', 'Bar Graph', 'Income vs Expenses', 'Compares your income and expenses for each ' ~ step ~ ' of the selected period.', 'wide', '', totals_text),
+      ('trend', 'Line Graph', 'Financial Trend', 'Shows how your total income, total expenses and remaining money change over the selected period.', 'wide', '', totals_text),
+      ('distribution', 'Horizontal Bar Graph', 'Spending by Name', 'Compares the total spent on each expense name, with the largest at the top.', 'half', no_expenses, biggest_text),
+      ('histogram', 'Histogram', 'Expense Size Distribution', 'Shows how many of your expenses fall into each amount range.', 'half',
+       'Needs at least %d expenses in this period (currently %d).'|format(analytics.min_expenses_for_histogram, summary.expense_count),
+       summary.expense_count ~ ' expenses. The 75th percentile is ' ~ summary.percentile_75|money ~ '.'),
     ] %}
-    {% for key, title, caption, size, empty_message in chart_info %}
+    {% for key, kind, title, caption, size, empty_message, data_summary in chart_info %}
     <figure class="chart {{ size }}">
+      <h3 class="visually-hidden">{{ kind }}: {{ title }}</h3>
       {% if charts[key] %}
-        <img src="{{ charts[key] }}" alt="{{ title }} chart for {{ period_title }}. {{ caption }}">
+        <img src="{{ charts[key] }}" alt="{{ kind }} of {{ title }} for {{ period_title }}. {{ data_summary }} Exact figures are in the breakdown table below.">
         <figcaption>
-          <span>{{ caption }}</span>
-          <a href="{{ charts[key] }}" download="prism-{{ key }}-{{ period }}-{{ reference.isoformat() }}.png" title="Save this chart as a PNG image">{{ icon('download', 15) }} PNG</a>
+          <span><strong>{{ kind }}:</strong> {{ caption }}</span>
+          <a href="{{ charts[key] }}" download="jl-fincore-{{ key }}-{{ period }}-{{ reference.isoformat() }}.png" aria-label="Download {{ kind }} of {{ title }} as a PNG image" title="Save this chart as a PNG image">{{ icon('download', 15) }} PNG</a>
         </figcaption>
       {% else %}
         <div class="chart-empty">
           {{ icon('chart', 22) }}
-          <strong>{{ title }}</strong>
+          <strong>{{ kind }} — {{ title }}</strong>
           <span>{{ empty_message }}</span>
         </div>
       {% endif %}
@@ -89,6 +95,7 @@
       <h3>Breakdown by {{ {'day': 'hour', 'month': 'day', 'year': 'month'}[period] }}</h3>
       <div class="table-wrap">
         <table class="table">
+          <caption class="visually-hidden">Income, expense and money left over for each {{ step if analytics else '' }} in {{ period_title }}</caption>
           <thead><tr><th scope="col">{{ {'day': 'Hour', 'month': 'Day', 'year': 'Month'}[period] }}</th>
             <th scope="col" class="right">Income</th><th scope="col" class="right">Expense</th><th scope="col" class="right" title="Income minus expense">Left over</th></tr></thead>
           <tbody>

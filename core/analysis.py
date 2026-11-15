@@ -1,29 +1,3 @@
-"""
-PRISM - Academic File 2 of 2: DATA ANALYSIS (Pandas, NumPy, Matplotlib)
-=======================================================================
-
-This file turns the rows that come from the database (see database.py) into
-summaries, tables, charts and CSV files.
-
-CBSE Class XII, Unit 1 - "Data Handling using Pandas and Data Visualization"
----------------------------------------------------------------------------
-    Series      - created from a dictionary, an ndarray and a scalar value;
-                  mathematical operations; head() / tail(); indexing & slicing
-    DataFrame   - created from a list of dictionaries and from a dictionary of
-                  Series; reading a CSV file; iterating with iterrows();
-                  adding, selecting, deleting and renaming columns; adding
-                  rows; Boolean indexing; exporting to CSV
-    Matplotlib  - line plot, bar graph, histogram; title, axis labels, legend;
-                  saving a plot (savefig). Pie charts are an extra beyond the
-                  syllabus, added because they are easy for anyone to read.
-
-CBSE Class XI - Python basics (lists, dictionaries, loops, if/elif/else,
-functions) and NumPy (creating arrays from lists, np.where, np.percentile).
-
-Matplotlib charts are saved into memory (not onto the disk) and sent to the
-web page as text ("base64"), so no image files pile up in the project folder.
-"""
-
 import base64
 import calendar
 import io
@@ -33,57 +7,58 @@ import numpy as np
 import pandas as pd
 import matplotlib
 
-matplotlib.use("Agg")  # draw charts without a screen (needed on a web server)
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
-
-# ---------------------------------------------------------------------------
-# 1. SETTINGS
-# ---------------------------------------------------------------------------
-
 CURRENCY = "₹"
 
-# Chart colours (chosen to match PRISM's black-and-green interface and to stay
-# distinguishable for colour-blind readers - green and orange, plus different
-# marker shapes and a legend, so colour is never the only clue).
-INCOME_COLOUR = "#178f5f"
-EXPENSE_COLOUR = "#e0904f"
-NET_COLOUR = "#d4dbd7"
-OVERSPENT_COLOUR = "#c9485b"
-BACKGROUND = "#0c0f0e"
-TEXT_COLOUR = "#c3cbc7"
-MUTED_COLOUR = "#7d8783"
-GRID_COLOUR = "#1f2523"
-PIE_COLOURS = [INCOME_COLOUR, EXPENSE_COLOUR, "#6f8cf0", "#c9b23f", "#b565a8", "#3fb0c0"]
+COLOURS = {
+    "background": "#0c0f0e",
+    "title": "#eef2f0",
+    "text": "#c3cbc7",
+    "muted": "#8a9490",
+    "grid": "#1f2523",
+    "income": "#3ecf8e",
+    "expense": "#ec9a5b",
+    "net": "#d4dbd7",
+    "overspent": "#f2766e",
+    "accent": "#3ecf8e",
+    "pie": ["#e0904f", "#6f8cf0", "#c9b23f", "#b565a8", "#3fb0c0"],
+}
 
-plt.rcParams.update({
-    "figure.facecolor": BACKGROUND,
-    "axes.facecolor": BACKGROUND,
-    "axes.edgecolor": GRID_COLOUR,
-    "axes.labelcolor": TEXT_COLOUR,
-    "axes.titlecolor": "#eef2f0",
-    "axes.titlesize": 12,
-    "axes.titleweight": "semibold",
-    "axes.titlelocation": "left",
-    "axes.titlepad": 12,
-    "axes.labelsize": 9.5,
-    "axes.grid": True,
-    "axes.axisbelow": True,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "grid.color": GRID_COLOUR,
-    "grid.linewidth": 0.8,
-    "xtick.color": MUTED_COLOUR,
-    "ytick.color": MUTED_COLOUR,
-    "xtick.labelsize": 8.5,
-    "ytick.labelsize": 8.5,
-    "legend.frameon": False,
-    "legend.fontsize": 9,
-    "legend.labelcolor": TEXT_COLOUR,
-})
 
-# Column names used inside PRISM -> friendly names for CSV files.
+def use_chart_colours(new_colours):
+    COLOURS.update(new_colours)
+    plt.rcParams.update({
+        "figure.facecolor": COLOURS["background"],
+        "axes.facecolor": COLOURS["background"],
+        "axes.edgecolor": COLOURS["grid"],
+        "axes.labelcolor": COLOURS["text"],
+        "axes.titlecolor": COLOURS["title"],
+        "axes.titlesize": 12,
+        "axes.titleweight": "semibold",
+        "axes.titlelocation": "left",
+        "axes.titlepad": 12,
+        "axes.labelsize": 9.5,
+        "axes.grid": True,
+        "axes.axisbelow": True,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "grid.color": COLOURS["grid"],
+        "grid.linewidth": 0.8,
+        "xtick.color": COLOURS["muted"],
+        "ytick.color": COLOURS["muted"],
+        "xtick.labelsize": 8.5,
+        "ytick.labelsize": 8.5,
+        "legend.frameon": False,
+        "legend.fontsize": 9,
+        "legend.labelcolor": COLOURS["text"],
+    })
+
+
+use_chart_colours({})
+
 EXPORT_COLUMN_NAMES = {
     "transaction_id": "Transaction ID",
     "transaction_name": "Name",
@@ -95,12 +70,17 @@ EXPORT_COLUMN_NAMES = {
 }
 
 MAX_IMPORT_ROWS = 5000
-MIN_EXPENSES_FOR_HISTOGRAM = 5  # fewer than this would not make a meaningful chart
+MAX_AMOUNT = 9999999999.99
+
+REQUIRED_IMPORT_COLUMNS = ["transaction_name", "amount", "transaction_type", "transaction_date"]
+OPTIONAL_IMPORT_COLUMNS = ["transaction_time", "description"]
+OTHER_HEADINGS = {"name": "transaction_name", "type": "transaction_type",
+                  "date": "transaction_date", "time": "transaction_time"}
+MIN_EXPENSES_FOR_HISTOGRAM = 5
 X_AXIS_TITLES = {"day": "Hour of the day", "month": "Day of the month", "year": "Month"}
 
 
 def format_money(value, show_plus=False):
-    """1234567.5 -> '₹12,34,567.50' (Indian digit grouping)."""
     value = float(value or 0)
     whole, decimals = f"{abs(value):.2f}".split(".")
     if len(whole) > 3:
@@ -115,15 +95,7 @@ def format_money(value, show_plus=False):
     return f"{sign}{CURRENCY}{whole}.{decimals}"
 
 
-# ---------------------------------------------------------------------------
-# 2. TIME PERIODS (Day / Month / Year)
-# ---------------------------------------------------------------------------
-
 def get_period_dates(period, reference_date):
-    """Return (start_date, end_date, title) for the chosen period.
-
-    period is "day", "month" or "year"; reference_date is any date inside it.
-    """
     year, month = reference_date.year, reference_date.month
     if period == "day":
         return reference_date, reference_date, reference_date.strftime("%d %B %Y")
@@ -134,12 +106,6 @@ def get_period_dates(period, reference_date):
 
 
 def get_bucket_labels(period, end_date):
-    """The x-axis labels for the charts, as a Python list.
-
-    day   -> 24 hours   ["00:00", "01:00", ... "23:00"]
-    month -> every day  ["1", "2", ... "31"]
-    year  -> 12 months  ["Jan", "Feb", ... "Dec"]
-    """
     if period == "day":
         return [f"{hour:02d}:00" for hour in range(24)]
     if period == "year":
@@ -147,25 +113,12 @@ def get_bucket_labels(period, end_date):
     return [str(day) for day in range(1, end_date.day + 1)]
 
 
-# ---------------------------------------------------------------------------
-# 3. BUILDING THE DATAFRAME
-# ---------------------------------------------------------------------------
-
 def make_dataframe(rows, period):
-    """Create a DataFrame from a LIST OF DICTIONARIES (the database rows).
-
-    Also ADDS two new columns:
-        signed_amount - income stays positive, expense becomes negative
-        bucket        - which chart position the record belongs to
-                        (its hour, day or month, depending on the period)
-    """
     df = pd.DataFrame(rows)
 
-    # The database returns money as Decimal; Pandas works best with float.
     df["amount"] = df["amount"].astype(float)
     df["transaction_date"] = pd.to_datetime(df["transaction_date"])
 
-    # np.where works like an if/else on a whole column at once.
     df["signed_amount"] = np.where(df["transaction_type"] == "income",
                                    df["amount"], -df["amount"])
     if period == "day":
@@ -178,13 +131,6 @@ def make_dataframe(rows, period):
 
 
 def make_bucket_table(income_rows, expense_rows, labels, period):
-    """Income, expense and net for every bucket (hour / day / month).
-
-    Shows three ways of making a Series and one way of making a DataFrame:
-      * Series from a SCALAR value  -> a row of zeros for every bucket
-      * Series maths                -> zeros + grouped totals (fill_value=0)
-      * DataFrame from a DICTIONARY OF SERIES
-    """
     first_bucket = 0 if period == "day" else 1
     zeros = pd.Series(0.0, index=range(first_bucket, first_bucket + len(labels)))
 
@@ -192,34 +138,23 @@ def make_bucket_table(income_rows, expense_rows, labels, period):
         "Income": zeros.add(income_rows.groupby("bucket")["amount"].sum(), fill_value=0),
         "Expense": zeros.add(expense_rows.groupby("bucket")["amount"].sum(), fill_value=0),
     })
-    table["Net"] = table["Income"] - table["Expense"]   # Series subtraction
-    table.index = labels                                # relabel rows (0,1,.. -> "Jan",..)
+    table["Net"] = table["Income"] - table["Expense"]
+    table.index = labels
     return table
 
 
 def totals_by_name(rows, max_items):
-    """Total amount for each transaction name, smallest first.
-
-    If there are too many names, the smaller ones are joined into one
-    'Others' row so the chart stays easy to read.
-    """
     names = rows["transaction_name"].str.strip().str.title()
+    names = names.str.replace("$", r"\$", regex=False)
     by_name = rows.groupby(names)["amount"].sum().sort_values()
     if len(by_name) > max_items:
-        # tail() of an ascending Series = the biggest values.
         others_total = by_name.iloc[:-(max_items - 1)].sum()
         by_name = pd.concat([pd.Series({"Others": others_total}), by_name.tail(max_items - 1)])
     return by_name
 
 
-# ---------------------------------------------------------------------------
-# 4. SUMMARY NUMBERS
-# ---------------------------------------------------------------------------
-
 def summarise(df, expense_rows, start_date, end_date):
-    """Key figures for the selected period, returned as a dictionary."""
     totals = df.groupby("transaction_type")["amount"].sum()
-    # Series from a DICTIONARY - .get() gives 0 if a type has no records yet
     overview = pd.Series({"Income": totals.get("income", 0.0),
                           "Expense": totals.get("expense", 0.0)})
     number_of_days = (end_date - start_date).days + 1
@@ -237,8 +172,6 @@ def summarise(df, expense_rows, start_date, end_date):
         summary["savings_rate"] = round(summary["net"] / overview["Income"] * 100, 1)
 
     if len(expense_rows) > 0:
-        # Series from an ndarray, then Boolean indexing: which expenses are
-        # above the 75th percentile (the "big" expenses of this period)?
         expense_amounts = np.array(expense_rows["amount"].tolist())
         expense_series = pd.Series(expense_amounts)
         percentile_75 = np.percentile(expense_amounts, 75)
@@ -253,11 +186,10 @@ def summarise(df, expense_rows, start_date, end_date):
 
 
 def get_top_expenses(expense_rows, how_many=5):
-    """The biggest single expenses: sort, then head()."""
     biggest = expense_rows.sort_values("amount", ascending=False).head(how_many)
 
     result = []
-    for index, row in biggest.iterrows():               # iterating through a DataFrame
+    for index, row in biggest.iterrows():
         result.append({
             "name": row["transaction_name"],
             "amount": row["amount"],
@@ -267,11 +199,6 @@ def get_top_expenses(expense_rows, how_many=5):
 
 
 def get_breakdown_rows(table):
-    """Turn the bucket table into rows for the 'Breakdown' table on the page.
-
-    Boolean indexing keeps only the rows that had any activity, then a
-    'Total' row is ADDED with .loc.
-    """
     active = table[(table["Income"] > 0) | (table["Expense"] > 0)].copy()
     active.loc["Total"] = active.sum()
     return [{"label": label, "income": row["Income"], "expense": row["Expense"],
@@ -279,26 +206,19 @@ def get_breakdown_rows(table):
 
 
 def get_monthly_breakdown_rows(monthly_rows):
-    """Same shape as get_breakdown_rows(), but for the Year view, built from the
-    SQL monthly summary (database.get_monthly_summary)."""
     monthly = pd.DataFrame(monthly_rows)
-    monthly = monthly.rename(columns={"month_name": "label"})        # rename a column
-    monthly = monthly.drop(columns=["month_number"])                 # delete a column
+    monthly = monthly.rename(columns={"month_name": "label"})
+    monthly = monthly.drop(columns=["month_number"])
     monthly["income"] = monthly["income"].astype(float)
     monthly["expense"] = monthly["expense"].astype(float)
-    monthly["net"] = monthly["income"] - monthly["expense"]          # add a column
+    monthly["net"] = monthly["income"] - monthly["expense"]
     rows = monthly.to_dict("records")
     rows.append({"label": "Total", "income": monthly["income"].sum(),
                  "expense": monthly["expense"].sum(), "net": monthly["net"].sum()})
     return rows
 
 
-# ---------------------------------------------------------------------------
-# 5. CHARTS (Matplotlib)
-# ---------------------------------------------------------------------------
-
 def money_axis(value, position):
-    """Axis tick formatter: 1500 -> '₹1.5K', 250000 -> '₹2.5L' (Indian style)."""
     if abs(value) >= 100000:
         return f"{CURRENCY}{value / 100000:g}L"
     if abs(value) >= 1000:
@@ -307,17 +227,14 @@ def money_axis(value, position):
 
 
 def save_chart(figure):
-    """SAVE the plot as a PNG image in memory and return it as a data URI
-    that an <img> tag can display directly."""
     buffer = io.BytesIO()
     figure.savefig(buffer, format="png", dpi=130, bbox_inches="tight")
-    plt.close(figure)  # free the memory used by the figure
+    plt.close(figure)
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
     return "data:image/png;base64," + encoded
 
 
 def show_x_labels(axis, labels):
-    """Show at most 12 x labels: when there are more, only every n-th one."""
     step = int(np.ceil(len(labels) / 12))
     positions = np.arange(0, len(labels), step)
     axis.set_xticks(positions)
@@ -325,26 +242,23 @@ def show_x_labels(axis, labels):
 
 
 def add_legend(axis, columns):
-    """LEGEND placed in its own row between the title and the plot,
-    so it never hides any data."""
-    axis.set_title(axis.get_title(loc="left"), loc="left", pad=30)  # make room under the title
+    axis.set_title(axis.get_title(loc="left"), loc="left", pad=30)
     axis.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=columns,
                 borderaxespad=0.3, handlelength=1.6)
 
 
 def chart_income_vs_expense(table, x_title, period_title):
-    """BAR GRAPH - income and expense side by side for every hour/day/month."""
     labels = list(table.index)
     x = np.arange(len(labels))
     width = 0.4
 
     figure, axis = plt.subplots(figsize=(8, 3.6))
     axis.bar(x - width / 2, table["Income"], width, label="Income (money in)",
-             color=INCOME_COLOUR, edgecolor=BACKGROUND, linewidth=1)
+             color=COLOURS["income"], edgecolor=COLOURS["background"], linewidth=1)
     axis.bar(x + width / 2, table["Expense"], width, label="Expense (money out)",
-             color=EXPENSE_COLOUR, edgecolor=BACKGROUND, linewidth=1, hatch="//")
+             color=COLOURS["expense"], edgecolor=COLOURS["background"], linewidth=1, hatch="//")
 
-    axis.set_title(f"Money in vs money out · {period_title}")
+    axis.set_title(f"Bar Graph — Income vs Expenses · {period_title}")
     axis.set_xlabel(x_title)
     axis.set_ylabel(f"Amount ({CURRENCY})")
     axis.yaxis.set_major_formatter(FuncFormatter(money_axis))
@@ -355,21 +269,20 @@ def chart_income_vs_expense(table, x_title, period_title):
 
 
 def chart_trend(table, x_title, period_title):
-    """LINE PLOT - running (cumulative) income, expense and balance."""
     labels = list(table.index)
     x = np.arange(len(labels))
 
     figure, axis = plt.subplots(figsize=(8, 3.6))
     marker_every = max(1, len(labels) // 12)
-    axis.plot(x, table["Income"].cumsum(), color=INCOME_COLOUR, linewidth=2, marker="o",
+    axis.plot(x, table["Income"].cumsum(), color=COLOURS["income"], linewidth=2, marker="o",
               markersize=4, markevery=marker_every, label="Total earned")
-    axis.plot(x, table["Expense"].cumsum(), color=EXPENSE_COLOUR, linewidth=2, marker="s",
+    axis.plot(x, table["Expense"].cumsum(), color=COLOURS["expense"], linewidth=2, marker="s",
               markersize=4, markevery=marker_every, label="Total spent")
-    axis.plot(x, table["Net"].cumsum(), color=NET_COLOUR, linewidth=1.6, linestyle="--",
+    axis.plot(x, table["Net"].cumsum(), color=COLOURS["net"], linewidth=1.6, linestyle="--",
               label="Left over (earned − spent)")
-    axis.axhline(0, color=MUTED_COLOUR, linewidth=0.8)
+    axis.axhline(0, color=COLOURS["muted"], linewidth=0.8)
 
-    axis.set_title(f"How your money added up over time · {period_title}")
+    axis.set_title(f"Line Graph — Financial Trend · {period_title}")
     axis.set_xlabel(x_title)
     axis.set_ylabel(f"Running total ({CURRENCY})")
     axis.yaxis.set_major_formatter(FuncFormatter(money_axis))
@@ -379,41 +292,39 @@ def chart_trend(table, x_title, period_title):
 
 
 def chart_expense_distribution(expense_rows, period_title):
-    """HORIZONTAL BAR GRAPH - where the money went, grouped by expense name."""
     by_name = totals_by_name(expense_rows, max_items=8)
 
     figure, axis = plt.subplots(figsize=(8, max(2.4, 0.42 * len(by_name) + 1.2)))
-    bars = axis.barh(by_name.index, by_name.values, color=EXPENSE_COLOUR, height=0.6)
+    bars = axis.barh(by_name.index, by_name.values, color=COLOURS["expense"], height=0.6)
     total = by_name.sum()
     for bar, value in zip(bars, by_name.values):
         axis.text(bar.get_width(), bar.get_y() + bar.get_height() / 2,
                   f"  {format_money(value)} ({value / total:.0%})",
-                  va="center", fontsize=8.5, color=TEXT_COLOUR)
+                  va="center", fontsize=8.5, color=COLOURS["text"])
 
-    axis.set_title(f"Spending by name · {period_title}")
+    axis.set_title(f"Horizontal Bar Graph — Spending by Name · {period_title}")
     axis.set_xlabel(f"Amount spent ({CURRENCY})")
     axis.xaxis.set_major_formatter(FuncFormatter(money_axis))
     axis.grid(axis="y", visible=False)
-    axis.set_xlim(0, by_name.max() * 1.45)  # leave room for the value labels
+    axis.set_xlim(0, by_name.max() * 1.45)
     return save_chart(figure)
 
 
 def chart_expense_histogram(expense_rows, period_title):
-    """HISTOGRAM - how many expenses fall in each amount range."""
     amounts = np.array(expense_rows["amount"].tolist())
     number_of_bins = int(min(12, max(4, np.sqrt(len(amounts)) * 2)))
     average = np.mean(amounts)
     percentile_75 = np.percentile(amounts, 75)
 
     figure, axis = plt.subplots(figsize=(8, 3.6))
-    axis.hist(amounts, bins=number_of_bins, color=EXPENSE_COLOUR,
-              edgecolor=BACKGROUND, linewidth=1.5, label="Number of expenses")
-    axis.axvline(average, color=NET_COLOUR, linestyle="--", linewidth=1.5,
+    axis.hist(amounts, bins=number_of_bins, color=COLOURS["expense"],
+              edgecolor=COLOURS["background"], linewidth=1.5, label="Number of expenses")
+    axis.axvline(average, color=COLOURS["net"], linestyle="--", linewidth=1.5,
                  label=f"Average ({format_money(average)})")
-    axis.axvline(percentile_75, color=INCOME_COLOUR, linestyle=":", linewidth=2,
+    axis.axvline(percentile_75, color=COLOURS["accent"], linestyle=":", linewidth=2,
                  label=f"75th percentile ({format_money(percentile_75)})")
 
-    axis.set_title(f"How big your expenses usually are · {period_title}")
+    axis.set_title(f"Histogram — Expense Size Distribution · {period_title}")
     axis.set_xlabel(f"Expense amount ({CURRENCY})")
     axis.set_ylabel("Number of expenses")
     axis.xaxis.set_major_formatter(FuncFormatter(money_axis))
@@ -423,63 +334,66 @@ def chart_expense_histogram(expense_rows, period_title):
     return save_chart(figure)
 
 
-def chart_pie(values, colours, title):
-    """PIE CHART - each slice shows a part's share of the whole.
+def percent_label(percent):
+    if percent >= 4:
+        return f"{percent:.0f}%"
+    return ""
 
-    values is a Series (slice name -> amount). The percentage is written on each
-    slice, and the legend gives the name and the exact amount.
-    """
-    figure, axis = plt.subplots(figsize=(4, 3.8))
+
+def chart_pie(values, colours, title):
+    figure, axis = plt.subplots(figsize=(4.4, 4.2))
     slices, _, _ = axis.pie(
-        values, colors=colours, startangle=90, counterclock=False, pctdistance=0.7,
-        autopct=lambda percent: f"{percent:.0f}%" if percent >= 4 else "",
-        wedgeprops={"edgecolor": BACKGROUND, "linewidth": 2},
-        textprops={"color": "#050606", "fontsize": 9, "fontweight": "bold"},
+        values, colors=colours, startangle=90, counterclock=False, pctdistance=1.17,
+        autopct=percent_label,
+        wedgeprops={"edgecolor": COLOURS["background"], "linewidth": 2},
+        textprops={"color": COLOURS["text"], "fontsize": 9, "fontweight": "bold"},
     )
     axis.set_title(title)
-    axis.legend(slices, [f"{name}: {format_money(value)}" for name, value in values.items()],
-                loc="upper center", bbox_to_anchor=(0.5, 0.02))
+    labels = []
+    for name, value in values.items():
+        labels.append(f"{name}: {format_money(value)}")
+    axis.legend(slices, labels, loc="upper center", bbox_to_anchor=(0.5, 0.02))
     return save_chart(figure)
 
 
 def chart_spent_vs_left(income, expense, period_title):
-    """PIE CHART - how much of the income was spent, or how far spending went over it."""
     if expense <= income:
-        values = pd.Series({"Spent": expense, "Left over": income - expense})
-        colours = [EXPENSE_COLOUR, INCOME_COLOUR]
-        title = f"What happened to your income\n{period_title}"
+        parts = [("Spent", expense, COLOURS["expense"]),
+                 ("Left over", income - expense, COLOURS["income"])]
+        title = f"Pie Chart — Income Spent vs Left Over\n{period_title}"
     else:
-        values = pd.Series({"Paid from income": income, "Overspent": expense - income})
-        colours = [EXPENSE_COLOUR, OVERSPENT_COLOUR]
-        title = f"You spent more than you earned\n{period_title}"
-    keep = values > 0   # Boolean indexing: an empty slice is not drawn
-    return chart_pie(values[keep], list(np.array(colours)[keep]), title)
+        parts = [("Paid from income", income, COLOURS["expense"]),
+                 ("Overspent", expense - income, COLOURS["overspent"])]
+        title = f"Pie Chart — Spending Above Income\n{period_title}"
+
+    names = []
+    amounts = []
+    colours = []
+    for name, amount, colour in parts:
+        if amount > 0:
+            names.append(name)
+            amounts.append(amount)
+            colours.append(colour)
+    return chart_pie(pd.Series(amounts, index=names), colours, title)
 
 
 def chart_share_by_name(rows, title):
-    """PIE CHART - the largest names, biggest slice first, with the rest in 'Others'."""
     by_name = totals_by_name(rows, max_items=6)[::-1]
-    colours = [MUTED_COLOUR if name == "Others" else colour
-               for name, colour in zip(by_name.index, PIE_COLOURS)]
+    palette = [COLOURS["accent"]] + COLOURS["pie"]
+    colours = []
+    for position, name in enumerate(by_name.index):
+        if name == "Others":
+            colours.append(COLOURS["muted"])
+        else:
+            colours.append(palette[position])
     return chart_pie(by_name, colours, title)
 
 
-# ---------------------------------------------------------------------------
-# 6. EVERYTHING THE DASHBOARD NEEDS, IN ONE CALL
-# ---------------------------------------------------------------------------
-
 def build_analytics(rows, period, start_date, end_date, period_title, monthly_rows):
-    """Return a dictionary with the summary, charts and tables for one period,
-    or None if there are no records.
-
-    If a chart does not have enough real data, its value is None and the page
-    shows a short explanation instead of an empty or invented chart.
-    """
     if not rows:
         return None
 
     df = make_dataframe(rows, period)
-    # Boolean indexing picks only the income rows / only the expense rows.
     income_rows = df[df["transaction_type"] == "income"]
     expense_rows = df[df["transaction_type"] == "expense"]
 
@@ -501,9 +415,9 @@ def build_analytics(rows, period, start_date, end_date, period_title, monthly_ro
     }
     if has_income:
         charts["spent_vs_left"] = chart_spent_vs_left(summary["income"], summary["expense"], period_title)
-        charts["income_share"] = chart_share_by_name(income_rows, f"Where your money came from\n{period_title}")
+        charts["income_share"] = chart_share_by_name(income_rows, f"Pie Chart — Income Sources\n{period_title}")
     if has_expenses:
-        charts["expense_share"] = chart_share_by_name(expense_rows, f"Where your money went\n{period_title}")
+        charts["expense_share"] = chart_share_by_name(expense_rows, f"Pie Chart — Expense Distribution\n{period_title}")
         charts["distribution"] = chart_expense_distribution(expense_rows, period_title)
     if len(expense_rows) >= MIN_EXPENSES_FOR_HISTOGRAM:
         charts["histogram"] = chart_expense_histogram(expense_rows, period_title)
@@ -517,16 +431,7 @@ def build_analytics(rows, period, start_date, end_date, period_title, monthly_ro
     }
 
 
-# ---------------------------------------------------------------------------
-# 7. CSV EXPORT AND IMPORT
-# ---------------------------------------------------------------------------
-
 def make_export_csv(rows):
-    """EXPORT records to CSV text using Pandas.
-
-    RENAMES the columns to friendly headings and formats the date and time so
-    spreadsheets read them correctly.
-    """
     df = pd.DataFrame(rows)
     df["amount"] = df["amount"].astype(float).round(2)
     df["transaction_type"] = df["transaction_type"].str.capitalize()
@@ -535,59 +440,93 @@ def make_export_csv(rows):
     df["description"] = df["description"].fillna("")
     df = df.rename(columns=EXPORT_COLUMN_NAMES)
 
-    # "﻿" (a byte-order mark) helps Microsoft Excel open the file as UTF-8.
-    return "﻿" + df.to_csv(index=False)
+    return "\ufeff" + df.to_csv(index=False)
 
 
-def read_import_csv(file):
-    """IMPORT records from a CSV file (for example, one exported by PRISM).
-
-    Required columns: Name, Amount, Type, Date (YYYY-MM-DD)
-    Optional columns: Time (HH:MM), Description
-
-    Returns (records, skipped_count). Raises ValueError with a message the
-    user can understand if the file cannot be used at all.
-    """
+def read_import_csv(csv_text):
     try:
-        df = pd.read_csv(file, dtype=str, keep_default_na=False, encoding="utf-8-sig")
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError):
-        raise ValueError("The file could not be read. Please upload a valid CSV file.")
+        df = pd.read_csv(io.StringIO(csv_text), dtype=str, keep_default_na=False)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError):
+        raise ValueError("The file could not be read. Every row must have the same columns as the heading row.")
 
-    df.columns = [column.strip().title() for column in df.columns]
-    missing = [column for column in ["Name", "Amount", "Type", "Date"] if column not in df.columns]
-    if missing:
-        raise ValueError("Missing column(s): " + ", ".join(missing) + ".")
+    headings = []
+    for column in df.columns:
+        heading = column.strip().lower().replace(" ", "_")
+        headings.append(OTHER_HEADINGS.get(heading, heading))
+    df.columns = headings
+
+    allowed = REQUIRED_IMPORT_COLUMNS + OPTIONAL_IMPORT_COLUMNS + ["transaction_id"]
+    missing = [column for column in REQUIRED_IMPORT_COLUMNS if column not in df.columns]
+    unexpected = [column for column in df.columns if column not in allowed]
+    if missing or unexpected:
+        problems = []
+        if missing:
+            problems.append("Missing required column(s): " + ", ".join(missing) + ".")
+        if unexpected:
+            problems.append("Unexpected column(s): " + ", ".join(unexpected) + ".")
+        problems.append("The heading row must be: " + ", ".join(REQUIRED_IMPORT_COLUMNS + OPTIONAL_IMPORT_COLUMNS)
+                        + ". Download the template to see the exact format.")
+        raise ValueError("\n".join(problems))
     if len(df) == 0:
         raise ValueError("The file has no records.")
     if len(df) > MAX_IMPORT_ROWS:
         raise ValueError(f"Please import at most {MAX_IMPORT_ROWS} records at a time.")
 
-    if "Time" not in df.columns:
-        df["Time"] = "00:00"
-    if "Description" not in df.columns:
-        df["Description"] = ""
-    total_rows = len(df)
+    if "transaction_time" not in df.columns:
+        df["transaction_time"] = ""
+    if "description" not in df.columns:
+        df["description"] = ""
+    df = df.fillna("")
 
-    # Clean every column
-    df["Name"] = df["Name"].str.strip()
-    df["Type"] = df["Type"].str.strip().str.lower()
-    df["Amount"] = pd.to_numeric(df["Amount"].str.replace(",", "").str.strip(), errors="coerce").round(2)
-    df["Date"] = pd.to_datetime(df["Date"].str.strip(), format="%Y-%m-%d", errors="coerce")
-    df["Time"] = pd.to_datetime(df["Time"].str.strip().replace("", "00:00").str[:5],
-                                format="%H:%M", errors="coerce")
-    df["Description"] = df["Description"].str.strip().str[:500]
+    names = df["transaction_name"].str.strip()
+    types = df["transaction_type"].str.strip().str.lower()
+    amount_text = df["amount"].str.replace(",", "").str.strip()
+    amounts = pd.to_numeric(amount_text, errors="coerce")
+    date_text = df["transaction_date"].str.strip()
+    dates = pd.to_datetime(date_text, format="%Y-%m-%d", errors="coerce")
+    time_text = df["transaction_time"].str.strip().replace("", "00:00")
+    times = pd.to_datetime(time_text, format="%H:%M", errors="coerce")
+    times = times.fillna(pd.to_datetime(time_text, format="%H:%M:%S", errors="coerce"))
+    descriptions = df["description"].str.strip()
 
-    # BOOLEAN INDEXING keeps only the valid rows
-    valid = (
-        (df["Name"].str.len() > 0) & (df["Name"].str.len() <= 100)
-        & df["Type"].isin(["income", "expense"])
-        & (df["Amount"] > 0) & (df["Amount"] < 10_000_000_000)
-        & df["Date"].notna() & df["Time"].notna()
-    )
-    df = df[valid].drop_duplicates(subset=["Name", "Amount", "Type", "Date", "Time", "Description"])
+    bad_number = amounts.isna() & (amount_text != "")
+    checks = [
+        (names == "", "transaction_name is empty"),
+        (names.str.len() > 100, "transaction_name is longer than 100 characters"),
+        (amount_text == "", "amount is empty"),
+        (bad_number, "amount is not a valid number"),
+        (amounts <= 0, "amount must be greater than zero"),
+        (amounts > MAX_AMOUNT, "amount is too large"),
+        ((amounts - amounts.round(2)).abs() > 0.000001, "amount has more than 2 decimal places"),
+        (types == "", "transaction_type is empty"),
+        ((types != "") & ~types.isin(["income", "expense"]), "transaction_type must be income or expense"),
+        (date_text == "", "transaction_date is empty"),
+        (dates.isna() & (date_text != ""), "transaction_date must be a real date written as YYYY-MM-DD"),
+        ((dates.dt.year < 1900) | (dates.dt.year > 2100), "transaction_date must be between 1900 and 2100"),
+        (times.isna(), "transaction_time must be a real time written as HH:MM"),
+        (descriptions.str.len() > 500, "description is longer than 500 characters"),
+    ]
+
+    problems = []
+    for bad_rows, message in checks:
+        for position in df.index[bad_rows]:
+            problems.append((position + 1, message))
+    if problems:
+        problems.sort()
+        lines = [f"{len(problems)} problem(s) found, so nothing was imported. Please correct the file and upload it again:"]
+        for record_number, message in problems[:8]:
+            lines.append(f"Record {record_number}: {message}.")
+        if len(problems) > 8:
+            lines.append(f"...and {len(problems) - 8} more.")
+        raise ValueError("\n".join(lines))
+
+    clean = pd.DataFrame({"name": names, "amount": amounts, "type": types, "date": dates,
+                          "time": times, "description": descriptions})
+    duplicate_count = int(clean.duplicated().sum())
+    clean = clean.drop_duplicates()
 
     records = []
-    for index, row in df.iterrows():
-        records.append((row["Name"], float(row["Amount"]), row["Type"],
-                        row["Date"].date(), row["Time"].time(), row["Description"]))
-    return records, total_rows - len(records)
+    for index, row in clean.iterrows():
+        records.append((row["name"], float(row["amount"]), row["type"],
+                        row["date"].date(), row["time"].time(), row["description"]))
+    return records, duplicate_count

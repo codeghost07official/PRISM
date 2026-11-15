@@ -5,29 +5,27 @@
 <div class="page-header">
   <div>
     <span class="eyebrow">About</span>
-    <h1>About PRISM</h1>
-    <p>Personal Revenue and Income Statistics Management</p>
+    <h1>About J.L. FinCore</h1>
+    <p>Your finances, clearly managed</p>
   </div>
 </div>
 
 <div class="stack">
   <section class="card card-body prose" aria-labelledby="what-title">
-    <h2 id="what-title">What PRISM is</h2>
-    <p>PRISM is a personal finance application for recording, organising and analysing income and expenses.
-      Each user keeps a private record of where their money comes from and where it goes, and PRISM turns those
+    <h2 id="what-title">What J.L. FinCore is</h2>
+    <p>J.L. FinCore is a personal finance application for recording, organising and analysing income and expenses.
+      Each user keeps a private record of where their money comes from and where it goes, and J.L. FinCore turns those
       records into totals, tables, charts and downloadable reports.</p>
-    <div class="acronym" aria-label="What PRISM stands for">
-      <span><b>P</b>ersonal</span><span><b>R</b>evenue</span><span>and <b>I</b>ncome</span><span><b>S</b>tatistics</span><span><b>M</b>anagement</span>
-    </div>
   </section>
 
   <section class="card card-body prose" aria-labelledby="howto-title">
-    <h2 id="howto-title">How to use PRISM</h2>
+    <h2 id="howto-title">How to use J.L. FinCore</h2>
     <ol class="steps">
       <li><strong>Create an account</strong> and sign in. Your records are private to you.</li>
       <li><strong>Add transactions.</strong> Each time money comes in or goes out, note the name, amount, date and time.</li>
-      <li><strong>Open the Dashboard.</strong> See your balance, then pick a day, month or year to see charts of that period.</li>
-      <li><strong>Save your records.</strong> Use Import &amp; export to download them as a spreadsheet file whenever you like.</li>
+      <li><strong>Open the Dashboard</strong> for a quick view of your balance, then <strong>Analytics</strong> to pick a day, month or year and see its charts.</li>
+      <li><strong>Make it yours.</strong> Use Settings to set your name, logo, banner and theme.</li>
+      <li><strong>Save your records.</strong> Use Import and Export to download them as CSV, Excel, JSON, TSV or PDF whenever you like.</li>
     </ol>
   </section>
 
@@ -52,7 +50,7 @@
       <p>Many people and households do not track day-to-day spending. Small payments add up unnoticed, and without
         records it is hard to answer simple questions: <em>How much did I spend this month? Where did most of it go?
         Am I saving anything?</em></p>
-      <p>Notebooks and scattered bank messages make these questions slow to answer. PRISM keeps every record in one
+      <p>Notebooks and scattered bank messages make these questions slow to answer. J.L. FinCore keeps every record in one
         place and answers them in seconds.</p>
     </section>
 
@@ -62,7 +60,7 @@
         <li>Record income and expenses accurately, with date, time and notes.</li>
         <li>Show the current balance and how income compares with spending.</li>
         <li>Analyse a chosen day, month or year with clear charts.</li>
-        <li>Let users take their data with them as a standard CSV file.</li>
+        <li>Let users bring in and take out their data in common file formats.</li>
         <li>Keep every user's financial data private and secure.</li>
       </ul>
     </section>
@@ -74,7 +72,8 @@
       <div class="card feature"><span class="tx-icon income">{{ icon('list', 16) }}</span><h3>Transaction records</h3><p>Add, search, filter, edit and delete income and expense entries.</p></div>
       <div class="card feature"><span class="tx-icon income">{{ icon('dashboard', 16) }}</span><h3>Dashboard</h3><p>Balance, total income, total expenses and recent activity at a glance.</p></div>
       <div class="card feature"><span class="tx-icon income">{{ icon('chart', 16) }}</span><h3>Analytics</h3><p>Pie charts, bar graphs, line plots and histograms for any day, month or year.</p></div>
-      <div class="card feature"><span class="tx-icon income">{{ icon('download', 16) }}</span><h3>CSV import &amp; export</h3><p>Download records for a date range, or import them from a spreadsheet.</p></div>
+      <div class="card feature"><span class="tx-icon income">{{ icon('download', 16) }}</span><h3>Import and Export</h3><p>Bring in CSV, Excel, JSON, TSV or NumPy files. Download CSV, Excel, JSON, TSV or PDF.</p></div>
+      <div class="card feature"><span class="tx-icon income">{{ icon('palette', 16) }}</span><h3>Customization</h3><p>Your own name, logo, banner, colours and themes, saved to your account.</p></div>
       <div class="card feature"><span class="tx-icon income">{{ icon('shield', 16) }}</span><h3>Secure accounts</h3><p>Hashed passwords, a maths CAPTCHA at sign-in and strictly private records.</p></div>
     </div>
   </section>
@@ -83,13 +82,15 @@
     <div class="card-header"><div><h2 id="tech-title">Technologies used</h2><p>And the role each one plays</p></div></div>
     <div class="table-wrap">
       <table class="table tech-table">
-        <thead><tr><th scope="col">Technology</th><th scope="col">Role in PRISM</th></tr></thead>
+        <caption class="visually-hidden">Technologies used and what each one does</caption>
+        <thead><tr><th scope="col">Technology</th><th scope="col">Role in J.L. FinCore</th></tr></thead>
         <tbody>
-          <tr><td>Python 3.12</td><td>The programming language for all of PRISM's logic: validating input, talking to the database, analysing data and generating charts.</td></tr>
-          <tr><td>Pandas</td><td>Loads transaction records into DataFrames and Series to group, filter (Boolean indexing), total and summarise them, and reads and writes CSV files.</td></tr>
+          <tr><td>Python 3.12</td><td>The programming language for all of the application's logic: validating input, talking to the database, analysing data and generating charts.</td></tr>
+          <tr><td>Pandas</td><td>Loads transaction records into DataFrames and Series to group, filter (Boolean indexing), total and summarise them, and reads and writes CSV, the one format all imports and exports pass through.</td></tr>
           <tr><td>NumPy</td><td>Fast calculations on arrays of amounts — for example separating income from expense with <code>np.where</code> and finding the 75th percentile of expenses.</td></tr>
           <tr><td>Matplotlib</td><td>Draws every chart on the dashboard (pie charts, bar graphs, line plots and histograms) with titles, axis labels and legends, and saves them as PNG images.</td></tr>
-          <tr><td>PostgreSQL (Neon)</td><td>The relational database that permanently stores users and transactions.</td></tr>
+          <tr><td>MySQL</td><td>The relational database, running on this computer, that permanently stores users and transactions.</td></tr>
+          <tr><td>Pillow, openpyxl, xlrd</td><td>Supporting libraries for checking and cropping images, and for reading and writing Excel files.</td></tr>
           <tr><td>Flask</td><td>The web framework that connects pages in the browser to the Python code.</td></tr>
           <tr><td>HTML, CSS, JavaScript</td><td>The user interface: layout, styling, forms, dialogs and small interactions.</td></tr>
         </tbody>
@@ -99,7 +100,7 @@
 
   <section class="card card-body prose" aria-labelledby="db-title">
     <h2 id="db-title">How the database manages financial records</h2>
-    <p>PRISM uses two related tables. The <strong>users</strong> table stores each account with a unique
+    <p>J.L. FinCore keeps financial records in two related tables. The <strong>users</strong> table stores each account with a unique
       <code>user_id</code> (the primary key), a unique username and email, and a hashed password — the password itself
       is never stored. The <strong>transactions</strong> table stores each record with its own primary key
       <code>transaction_id</code> and a <code>user_id</code> foreign key that links it to its owner.</p>
@@ -108,6 +109,14 @@
       one user can never see or change another user's records. SQL aggregate functions such as <code>SUM()</code>,
       <code>COUNT()</code> and <code>AVG()</code> with <code>GROUP BY</code> produce the dashboard totals, and the
       resulting rows are handed to Pandas for deeper analysis.</p>
+  </section>
+
+  <section class="card card-body prose" aria-labelledby="creators-title">
+    <h2 id="creators-title">Creators</h2>
+    <dl class="glossary">
+      <div><dt>Lochan Dhingra</dt><dd>Co-creator of J.L. FinCore, developed as a Class XII Informatics Practices project.</dd></div>
+      <div><dt>Jai Verma</dt><dd>Co-creator of J.L. FinCore, developed as a Class XII Informatics Practices project.</dd></div>
+    </dl>
   </section>
 </div>
 {% endblock %}

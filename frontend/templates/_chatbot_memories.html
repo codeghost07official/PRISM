@@ -1,0 +1,41 @@
+{% from "_macros.html" import icon %}
+{# The saved memories list. Used by the settings page and refreshed on its own after a chat. #}
+<div class="studio-card-title">
+  <h3 id="memories-title">Saved memories</h3>
+  {% if has_memories %}<button type="button" class="btn btn-sm btn-ghost" data-open-clear>{{ icon('trash', 15) }} Clear all</button>{% endif %}
+</div>
+{% if has_memories %}
+  {% for category, items in memories.items() if items %}
+  <div class="memory-group">
+    <h4>{{ memory_labels[category] }}</h4>
+    {% for memory in items %}
+    <div class="memory-item">
+      <div class="memory-row">
+        <div>
+          <p>{{ memory.content }}</p>
+          <span class="memory-source {{ memory.source }}">{{ source_labels[memory.source] }}</span>
+          <span class="memory-date">Updated {{ memory.updated_at|nicedate }}</span>
+        </div>
+        <div class="memory-actions">
+          <form method="post" action="{{ url_for('chatbot.delete_memory', memory_id=memory.memory_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn danger" type="submit" aria-label="Delete memory: {{ memory.content }}" title="Delete">{{ icon('trash', 16) }}</button>
+          </form>
+        </div>
+      </div>
+      <details>
+        <summary aria-label="Edit memory: {{ memory.content }}" title="Edit">{{ icon('edit', 16) }}</summary>
+        <form class="memory-edit" method="post" action="{{ url_for('chatbot.edit_memory', memory_id=memory.memory_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="visually-hidden" for="memory-{{ memory.memory_id }}">Edit this memory</label>
+          <textarea class="input" id="memory-{{ memory.memory_id }}" name="content" maxlength="{{ max_memory }}" rows="2" required>{{ memory.content }}</textarea>
+          <div class="form-actions"><button class="btn btn-sm btn-primary" type="submit">Save change</button></div>
+        </form>
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty"><span class="empty-icon">{{ icon('info', 22) }}</span><strong>Nothing remembered yet</strong><p>Questions aren't saved as memories. Tell your assistant about a goal, budget or preference and it will appear here.</p></div>
+{% endif %}

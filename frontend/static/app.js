@@ -1,4 +1,4 @@
-/* PRISM — small interface behaviours: dialogs, shortcuts, loading states and
+/* J.L. FinCore - small interface behaviours: dialogs, shortcuts, loading states and
    fetching the dashboard's analytics section. */
 (function () {
   "use strict";
@@ -23,6 +23,26 @@
       if (openButton) openButton.focus();
     }
   });
+
+  /* ---------- Welcome marquee: pausing it is remembered in this browser ---------- */
+  const marquee = $("[data-marquee]");
+  if (marquee) {
+    const toggle = $("[data-marquee-toggle]", marquee);
+    const setPaused = (paused) => {
+      marquee.classList.toggle("is-paused", paused);
+      toggle.setAttribute("aria-pressed", String(paused));
+      toggle.setAttribute("aria-label", paused ? "Play welcome message" : "Pause welcome message");
+      $("path", toggle).setAttribute("d", paused ? "M7 4.5v15l12-7.5-12-7.5Z" : "M9 5v14M15 5v14");
+    };
+    let stored = null;
+    try { stored = window.localStorage.getItem("marquee-paused"); } catch (error) { /* storage is optional */ }
+    setPaused(stored === "true");
+    toggle.addEventListener("click", () => {
+      const paused = !marquee.classList.contains("is-paused");
+      setPaused(paused);
+      try { window.localStorage.setItem("marquee-paused", String(paused)); } catch (error) { /* storage is optional */ }
+    });
+  }
 
   /* ---------- Flash messages ---------- */
   document.addEventListener("click", (event) => {
@@ -149,6 +169,10 @@
       });
     });
     if (editDialog.hasAttribute("data-open-on-load")) editDialog.showModal();
+    $$(".error-summary a", editDialog).forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      $(link.getAttribute("href"), editDialog).focus();
+    }));
   }
 
   const deleteDialog = $("#delete-dialog");
@@ -164,6 +188,52 @@
     });
   }
 
+  /* ---------- Selecting several transactions ---------- */
+  const bulkBar = $("[data-bulk-bar]");
+  if (bulkBar) {
+    bulkBar.hidden = false;
+    const rows = $$("[data-bulk-row]");
+    const selectAll = $("[data-bulk-all]", bulkBar);
+    const countLabel = $("[data-bulk-count]", bulkBar);
+    const clearButton = $("[data-bulk-clear]", bulkBar);
+    const deleteButton = $("[data-bulk-delete]", bulkBar);
+    const bulkDialog = $("#bulk-dialog");
+    const describe = (count) => count + " transaction" + (count === 1 ? "" : "s");
+
+    function updateSelection() {
+      const count = rows.filter((row) => row.checked).length;
+      rows.forEach((row) => row.closest("tr").classList.toggle("is-selected", row.checked));
+      selectAll.checked = count === rows.length;
+      selectAll.indeterminate = count > 0 && count < rows.length;
+      countLabel.textContent = count ? describe(count) + " selected" : "None selected";
+      clearButton.disabled = count === 0;
+      deleteButton.disabled = count === 0;
+      $("[data-bulk-delete-label]", bulkBar).textContent = count ? "Delete " + count + " selected" : "Delete selected";
+    }
+
+    rows.forEach((row) => row.addEventListener("change", updateSelection));
+    selectAll.addEventListener("change", () => {
+      rows.forEach((row) => { row.checked = selectAll.checked; });
+      updateSelection();
+    });
+    clearButton.addEventListener("click", () => {
+      rows.forEach((row) => { row.checked = false; });
+      updateSelection();
+      selectAll.focus();
+    });
+    deleteButton.addEventListener("click", () => {
+      const count = rows.filter((row) => row.checked).length;
+      lastTrigger = deleteButton;
+      $("[data-bulk-title]", bulkDialog).textContent = "Delete " + describe(count) + "?";
+      $("[data-bulk-summary]", bulkDialog).textContent = describe(count);
+      $("[data-bulk-confirm]", bulkDialog).textContent = "Delete " + describe(count);
+      bulkDialog.showModal();
+    });
+    // Browsers can restore ticks after Back or Reload, so start from what is really ticked.
+    window.addEventListener("pageshow", updateSelection);
+    updateSelection();
+  }
+
   /* ---------- Auto-submit filters ---------- */
   $$("select[data-auto-submit]").forEach((select) =>
     select.addEventListener("change", () => select.form.requestSubmit()));
@@ -173,6 +243,7 @@
   if (analytics) {
     const body = $("[data-analytics-body]", analytics);
     const errorBox = $("[data-analytics-error]", analytics);
+    const liveStatus = $("[data-analytics-status]", analytics);
     let lastSearch = window.location.search;
 
     async function loadAnalytics(search, addToHistory) {
@@ -186,6 +257,7 @@
         const html = await response.text();
         if (search !== lastSearch) return; // a newer choice was made meanwhile
         body.innerHTML = html;
+        liveStatus.textContent = $("#analytics-title", body).textContent + " loaded.";
         if (addToHistory) {
           window.history.pushState(null, "", window.location.pathname + search);
           $("#analytics-title", body).focus({ preventScroll: true }); // keep keyboard users in place
@@ -193,6 +265,7 @@
       } catch (error) {
         body.innerHTML = "";
         errorBox.hidden = false;
+        liveStatus.textContent = "The charts could not be loaded.";
       }
       analytics.classList.remove("is-loading");
     }
@@ -225,6 +298,10 @@
     window.addEventListener("popstate", () => loadAnalytics(window.location.search, false));
     loadAnalytics(lastSearch, false);
   }
+
+  /* ---------- Move to the import problems so they are seen and announced ---------- */
+  const importErrors = $("#import-errors");
+  if (importErrors) importErrors.focus();
 
   /* ---------- Export quick ranges and date check ---------- */
   const exportForm = $("[data-export-form]");

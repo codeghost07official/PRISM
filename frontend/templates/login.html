@@ -1,13 +1,22 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, flashes %}
+{% from "_macros.html" import icon, flashes, brand_mark %}
 {% block title %}Sign in{% endblock %}
-{% block body_class %}auth{% endblock %}
+{% block body_class %}auth login-page{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+<script src="{{ url_for('static', filename='login-theme.js') }}"></script>
+{% endblock %}
 {% block shell %}
 <main id="main" class="auth-wrap" tabindex="-1">
+  <button type="button" class="login-theme-toggle" data-login-theme-toggle hidden>
+    <svg class="login-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.800 9.800Z"/></svg>
+    <svg class="login-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+    <span data-login-theme-label>Dark</span>
+  </button>
   <div class="auth-card">
     <a class="brand" href="{{ url_for('auth.login') }}">
-      <img src="{{ url_for('static', filename='logo.svg') }}" alt="">
-      <span class="brand-name">PRISM</span>
+      {{ brand_mark() }}
+      <span class="brand-name">J.L. FinCore</span>
     </a>
     <div class="auth-title">
       <h1>Welcome back</h1>
@@ -53,8 +62,8 @@
       </form>
     </div>
 
-    <p class="auth-switch">New to PRISM? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
-    <p class="auth-footer"><a href="{{ url_for('about') }}">About PRISM</a> · Personal Revenue and Income Statistics Management</p>
+    <p class="auth-switch">New to J.L. FinCore? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+    <p class="auth-footer"><a href="{{ url_for('about') }}">About J.L. FinCore</a> · Your finances, clearly managed</p>
   </div>
 </main>
 {% endblock %}

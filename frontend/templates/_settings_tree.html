@@ -1,0 +1,52 @@
+{% from "_macros.html" import icon %}
+{# The tree shown on both settings pages. Each leaf opens one subsection. #}
+{% set customization_url = url_for('customization.page') %}
+{% set assistant_url = url_for('chatbot.settings_page') %}
+{% set groups = [
+  ('Appearance', 'palette', [
+    ('normal-themes', 'Normal Themes', 'customization', 'appearance', 'Clean everyday looks that use your own accent colour.'),
+    ('special-themes', 'Special Themes', 'customization', 'appearance', 'Complete designs with their own colours and gentle motion.'),
+    ('accent-colours', 'Accent Colours', 'customization', 'accent', 'The colour of buttons, highlights and parts of your charts.'),
+    ('theme-animations', 'Theme Animations', 'customization', 'appearance', 'Turn the moving background effects on or off.'),
+    ('sound-effects', 'Sound Effects', 'customization', 'appearance', 'Subtle sounds for your actions. Chatbot speech is separate.'),
+  ]),
+  ('Personalization', 'edit', [
+    ('display-name', 'Display Name', 'customization', 'personalization', 'The name shown around the application.'),
+    ('logo', 'Logo', 'customization', 'personalization', 'Your image beside your name and in the branding.'),
+    ('banner', 'Banner', 'customization', 'personalization', 'A slim image on your dashboard and profile.'),
+  ]),
+  ('AI Assistant', 'chat', [
+    ('ai-provider', 'AI Provider', 'assistant', 'provider', 'Gemini, a local Ollama model, or both automatically.'),
+    ('chatbot-identity', 'Chatbot Identity', 'assistant', 'identity', "Your assistant's name and avatar."),
+    ('personality-presets', 'Personality Presets', 'assistant', 'personality', 'How your assistant speaks to you.'),
+    ('custom-instructions', 'Custom System Instructions', 'assistant', 'personality', 'Your own preferences for tone, length and format.'),
+    ('voice-settings', 'Voice Settings', 'assistant', 'voice', 'Spoken replies, voice and speed.'),
+    ('preferred-name', 'Preferred Name', 'assistant', 'identity', 'What your assistant calls you.'),
+  ]),
+  ('Memory & Privacy', 'shield', [
+    ('saved-memories', 'Saved Memories', 'assistant', 'memory', 'What your assistant has learned about you.'),
+    ('memory-controls', 'Memory Controls', 'assistant', 'memory', 'Turn long-term memory on or off.'),
+    ('conversation-history', 'Conversation History', 'assistant', 'memory', 'Reopen, rename or delete past conversations.'),
+    ('privacy-information', 'Privacy Information', 'assistant', 'privacy', 'What leaves this application, and what does not.'),
+  ]),
+] %}
+<nav class="settings-tree" aria-label="Settings sections" data-settings-tree data-page="{{ settings_page }}">
+  <button type="button" class="btn settings-tree-toggle" data-settings-menu aria-expanded="false" aria-controls="settings-tree-body">
+    {{ icon('menu', 16) }}<span data-settings-current>Sections</span>
+  </button>
+  <div class="settings-tree-body" id="settings-tree-body">
+    {% for title, icon_name, leaves in groups %}
+    <div class="settings-group" data-settings-group>
+      <button type="button" class="settings-parent" aria-expanded="false" aria-controls="settings-group-{{ loop.index }}" data-settings-parent>
+        {{ icon(icon_name, 16) }}<span>{{ title }}</span><span class="settings-chevron" aria-hidden="true">{{ icon('right', 14) }}</span>
+      </button>
+      <ul class="settings-leaves" id="settings-group-{{ loop.index }}" hidden>
+        {% for leaf, label, page, panel, description in leaves %}
+        <li><a class="settings-leaf" href="{{ customization_url if page == 'customization' else assistant_url }}#{{ leaf }}"
+               data-leaf="{{ leaf }}" data-page="{{ page }}" data-panel="{{ panel }}" data-description="{{ description }}">{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+</nav>

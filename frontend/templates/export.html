@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon %}
-{% block title %}Import & export{% endblock %}
+{% block title %}Import and Export{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
     <span class="eyebrow">Data</span>
-    <h1>Import &amp; export</h1>
-    <p>Save your records as a spreadsheet file (CSV), or add many records at once from one.</p>
+    <h1>Import and Export</h1>
+    <p>Download your records in the format you need, or add many records at once from a file.</p>
   </div>
 </div>
 
 <div class="grid-2">
   <section class="card" aria-labelledby="export-title">
     <div class="card-header">
-      <div><h2 id="export-title">Export to CSV</h2><p>Download all income and expenses between two dates</p></div>
+      <div><h2 id="export-title">Export</h2><p>Download all income and expenses between two dates</p></div>
     </div>
     <form class="card-body" method="get" action="{{ url_for('export_download') }}" data-export-form>
       <div class="form-grid">
         <div class="field span-3">
-          <label for="start">Start date</label>
+          <label for="start">Start date <span class="req" aria-hidden="true">*</span></label>
           <input class="input" type="date" id="start" name="start" value="{{ start }}" min="1900-01-01" max="2100-12-31" required>
         </div>
         <div class="field span-3">
-          <label for="end">End date</label>
+          <label for="end">End date <span class="req" aria-hidden="true">*</span></label>
           <input class="input" type="date" id="end" name="end" value="{{ end }}" min="1900-01-01" max="2100-12-31" required>
         </div>
         <div class="field span-6">
@@ -36,31 +36,58 @@
             {% endif %}
           </div>
         </div>
+        <div class="field span-6">
+          <label for="format">File format</label>
+          <select class="input" id="format" name="format">
+            {% for key, details in export_formats.items() %}
+            <option value="{{ key }}" {% if key == chosen_format %}selected{% endif %}>{{ details[0] }}</option>
+            {% endfor %}
+          </select>
+        </div>
       </div>
-      <p class="hint" id="export-help">The file includes: Transaction ID, Name, Amount, Type, Date, Time and Description. It opens in Excel, Google Sheets and LibreOffice.</p>
+      <p class="hint" id="export-help">Every format includes: Transaction ID, Name, Amount, Type, Date, Time and Description.</p>
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" aria-describedby="export-help">{{ icon('download') }} Download CSV</button>
+        <button type="submit" class="btn btn-primary" aria-describedby="export-help">{{ icon('download') }} Download file</button>
       </div>
     </form>
   </section>
 
   <section class="card" aria-labelledby="import-title">
     <div class="card-header">
-      <div><h2 id="import-title">Import from CSV</h2><p>Add many records at once</p></div>
+      <div><h2 id="import-title">Import</h2><p>Add many records at once</p></div>
     </div>
-    <form class="card-body" method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" data-loading-form>
+    <form class="card-body" method="post" action="{{ url_for('import_file') }}" enctype="multipart/form-data" data-loading-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% if import_errors %}
+      <div class="error-summary" role="alert" id="import-errors" tabindex="-1">
+        <h3>The file was not imported</h3>
+        <ul>{% for line in import_errors %}<li>{{ line }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+
       <div class="field">
-        <label for="csv_file">CSV file</label>
-        <input class="input" type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" required aria-describedby="import-help">
+        <label for="data_file">Choose a file <span class="req" aria-hidden="true">*</span></label>
+        <input class="input file-input" type="file" id="data_file" name="data_file" accept=".csv,.tsv,.xlsx,.xls,.json,.npy" required aria-describedby="import-help">
+        <p class="hint" id="import-help">Accepted: {{ supported_imports }}. Up to {{ max_import_mb }} MB and 5,000 records.</p>
       </div>
-      <div class="prose small" id="import-help">
-        <p>Use the same columns as an exported file. Required: <strong>Name</strong>, <strong>Amount</strong>,
-          <strong>Type</strong> (Income or Expense) and <strong>Date</strong> (YYYY-MM-DD). Optional: <strong>Time</strong> (HH:MM) and <strong>Description</strong>.</p>
-        <p>Invalid and duplicate rows are skipped and reported. Maximum 5,000 rows or 1 MB.</p>
+
+      <div class="format-note">
+        <h3>What the file must contain</h3>
+        <ul>
+          <li><strong>Required columns:</strong> <code>transaction_name</code>, <code>amount</code>, <code>transaction_type</code>, <code>transaction_date</code></li>
+          <li><strong>Optional columns:</strong> <code>transaction_time</code>, <code>description</code></li>
+          <li><strong>amount:</strong> a positive number, such as 1250.50</li>
+          <li><strong>transaction_type:</strong> income or expense</li>
+          <li><strong>transaction_date:</strong> YYYY-MM-DD, such as 2026-10-31</li>
+          <li><strong>transaction_time:</strong> 24-hour HH:MM, such as 18:30</li>
+        </ul>
       </div>
-      <div class="form-actions">
-        <button type="submit" class="btn">{{ icon('upload') }} Import records</button>
+      <p class="hint">If any record has a problem, the whole file is rejected and you will see exactly what to correct. JSON files must be a list of records. NumPy files must be a structured array, or a 2-D text array with headings in the first row.</p>
+
+      <div class="form-actions split">
+        <a class="btn" href="{{ url_for('import_template') }}" download>{{ icon('file-down') }} Download CSV template</a>
+        <button type="submit" class="btn btn-primary">{{ icon('upload') }} Import records</button>
       </div>
     </form>
   </section>

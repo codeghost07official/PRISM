@@ -1,5 +1,5 @@
 """
-PRISM web layer - authentication (beyond the CBSE syllabus).
+J.L. FinCore web layer - authentication (beyond the CBSE syllabus).
 
 Registration, login with a maths CAPTCHA, logout, the @login_required guard
 and CSRF protection for every form.
@@ -13,7 +13,7 @@ import secrets
 import time
 from functools import wraps
 
-import psycopg2
+import mysql.connector
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -28,7 +28,7 @@ CAPTCHA_LIFETIME_SECONDS = 300
 
 # Used when a login name does not exist, so the response takes the same time
 # as a real password check and does not reveal which usernames exist.
-_DUMMY_HASH = generate_password_hash("prism-dummy-password")
+_DUMMY_HASH = generate_password_hash("fincore-dummy-password")
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +113,11 @@ def login_required(view):
     return wrapped
 
 
+def load_preferences(user_id):
+    from webapp.customization import load_preferences as load  # avoids a circular import
+    load(user_id)
+
+
 def _safe_next(target):
     """Only allow redirects to pages of this site (blocks 'open redirects')."""
     if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
@@ -152,9 +157,9 @@ def register():
             try:
                 database.add_user(values["username"], values["email"],
                                   generate_password_hash(password))
-            except psycopg2.IntegrityError as problem:
-                # The UNIQUE constraint that failed tells us which value is taken.
-                if "email" in problem.diag.constraint_name:
+            except mysql.connector.IntegrityError as problem:
+                # MySQL names the UNIQUE key that failed, e.g. "... for key 'users.email'".
+                if str(problem.msg).rstrip("'").endswith("email"):
                     errors["email"] = "An account with this email already exists."
                 else:
                     errors["username"] = "This username is already taken."
@@ -191,6 +196,7 @@ def login():
                 session.permanent = True
                 session["user_id"] = user["user_id"]
                 session["username"] = user["username"]
+                load_preferences(user["user_id"])
                 return redirect(_safe_next(next_page))
             error = "Incorrect username/email or password."
 

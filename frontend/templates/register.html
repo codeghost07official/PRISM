@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, flashes, field_error, invalid %}
+{% from "_macros.html" import icon, flashes, field_error, invalid, brand_mark, error_summary %}
 {% block title %}Create account{% endblock %}
 {% block body_class %}auth{% endblock %}
 {% block shell %}
 <main id="main" class="auth-wrap" tabindex="-1">
   <div class="auth-card">
     <a class="brand" href="{{ url_for('auth.login') }}">
-      <img src="{{ url_for('static', filename='logo.svg') }}" alt="">
-      <span class="brand-name">PRISM</span>
+      {{ brand_mark() }}
+      <span class="brand-name">J.L. FinCore</span>
     </a>
     <div class="auth-title">
       <h1>Create your account</h1>
@@ -19,6 +19,8 @@
     <div class="card auth-panel">
       <form class="auth-form" method="post" action="{{ url_for('auth.register') }}" data-loading-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ error_summary(errors, [('username', 'username'), ('email', 'email'), ('password', 'password'), ('confirm_password', 'confirm_password')]) }}
+        <p class="required-note">All fields are required.</p>
 
         <div class="field">
           <label for="username">Username</label>
@@ -60,7 +62,7 @@
     </div>
 
     <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
-    <p class="auth-footer"><a href="{{ url_for('about') }}">About PRISM</a> · Your password is stored only as a secure hash.</p>
+    <p class="auth-footer"><a href="{{ url_for('about') }}">About J.L. FinCore</a> · Your password is stored only as a secure hash.</p>
   </div>
 </main>
 {% endblock %}

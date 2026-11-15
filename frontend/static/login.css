@@ -1,0 +1,80 @@
+/* J.L. FinCore - the sign-in page only.
+   Loaded by login.html alone. It replaces the theme variables inside body.login-page,
+   so the rest of the application and the theme system are not affected. */
+
+body.login-page {
+  --bg: #f6f8fc; --surface: #ffffff; --surface-2: #f1f5fb; --surface-3: #e6edf7;
+  --border: #e2e8f2; --input-border: #8291a7;
+  --text: #0f1b2d; --text-2: #3a495e; --muted: #55647a;
+  --danger: #bd2a20; --on-danger: #ffffff; --danger-soft: rgba(189, 42, 32, 0.09); --danger-ring: rgba(189, 42, 32, 0.38);
+  --accent: #1f5fdc; --accent-strong: #184fbc; --accent-text: #1a55c8; --on-accent: #ffffff;
+  --accent-soft: rgba(31, 95, 220, 0.1); --accent-ring: rgba(31, 95, 220, 0.42); --accent-glow: rgba(31, 95, 220, 0.34);
+  --ambient-a: rgba(64, 130, 246, 0.16); --ambient-b: rgba(120, 170, 255, 0.12);
+  --btn-bg: linear-gradient(135deg, #2466e2, #1b57cf);
+  --card-bg: #ffffff; --card-edge: inset 0 1px 0 #ffffff;
+  --card-shadow: 0 1px 2px rgba(15, 40, 90, 0.05), 0 22px 44px -24px rgba(15, 50, 120, 0.26);
+  --card-shadow-hover: var(--card-shadow);
+  --login-page-bg: radial-gradient(900px 460px at 50% -140px, rgba(64, 130, 246, 0.16), transparent 72%), linear-gradient(180deg, #ffffff, #f6f8fc 420px);
+  --login-focus: rgba(31, 95, 220, 0.16);
+  --radius-lg: 18px;
+  color-scheme: light;
+}
+
+html[data-login-theme="dark"] body.login-page {
+  --bg: #08090c; --surface: #121419; --surface-2: #191c22; --surface-3: #21252d;
+  --border: #2a2f38; --input-border: #737d8c;
+  --text: #eff2f7; --text-2: #c1c9d5; --muted: #a0aab8;
+  --danger: #ff8f85; --on-danger: #000000; --danger-soft: rgba(255, 143, 133, 0.12); --danger-ring: rgba(255, 143, 133, 0.42);
+  --accent: #2e6fe8; --accent-strong: #2560d2; --accent-text: #80adff; --on-accent: #ffffff;
+  --accent-soft: rgba(77, 141, 255, 0.14); --accent-ring: rgba(77, 141, 255, 0.46); --accent-glow: rgba(77, 141, 255, 0.45);
+  --ambient-a: rgba(46, 111, 232, 0.2); --ambient-b: rgba(46, 111, 232, 0.1);
+  --btn-bg: linear-gradient(135deg, #2e6fe8, #2460d4);
+  --card-bg: linear-gradient(180deg, rgba(120, 165, 255, 0.05), transparent 150px), #121419;
+  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 50px -24px rgba(46, 111, 232, 0.36);
+  --login-page-bg: radial-gradient(900px 460px at 50% -140px, rgba(46, 111, 232, 0.24), transparent 72%);
+  --login-focus: rgba(77, 141, 255, 0.26);
+  color-scheme: dark;
+}
+
+html[data-login-theme="light"] { color-scheme: light; }
+html[data-login-theme="dark"] { color-scheme: dark; }
+
+body.login-page { background: var(--login-page-bg), var(--bg); background-attachment: fixed; color: var(--text); }
+.login-page .auth-card { max-width: 420px; }
+.login-page .auth-card .brand-name { color: var(--text); }
+.login-page .auth-title h1 { font-size: 1.7rem; letter-spacing: -0.015em; }
+.login-page .auth-panel { padding: 30px; border-color: var(--border); }
+.login-page .auth-form { gap: 18px; }
+.login-page .input { border-radius: 10px; }
+.login-page .input:focus { box-shadow: 0 0 0 4px var(--login-focus); }
+.login-page .captcha-box { border-radius: 10px; }
+.login-page .btn-primary { min-height: 46px; border: 0; border-radius: 10px; font-weight: 600; box-shadow: 0 10px 22px -12px var(--accent-glow); }
+.login-page .btn-primary:hover { background: var(--btn-bg); filter: brightness(1.07); box-shadow: 0 12px 26px -10px var(--accent-glow); }
+.login-page .password-wrap .icon-btn { top: 0; bottom: 0; margin-block: auto; }
+
+/* Colours change at once when the theme is toggled; movement and shadows stay smooth. */
+.login-page :is(.input, .btn, .icon-btn, .card) { transition-property: box-shadow, transform, filter; }
+
+.login-theme-toggle {
+  position: absolute; top: 18px; right: 18px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2);
+  font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  box-shadow: 0 6px 16px -10px var(--accent-glow);
+}
+.login-theme-toggle:hover { border-color: var(--accent-ring); color: var(--accent-text); }
+.login-theme-toggle:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.login-theme-toggle[hidden] { display: none; }
+.login-theme-toggle svg { flex-shrink: 0; }
+
+/* The button offers the other theme: a moon in light mode, a sun in dark mode. */
+.login-icon-sun { display: none; }
+html[data-login-theme="dark"] .login-icon-sun { display: block; }
+html[data-login-theme="dark"] .login-icon-moon { display: none; }
+
+@media (max-width: 520px) {
+  .login-page .auth-wrap { padding: 76px 14px 32px; }
+  .login-page .auth-panel { padding: 22px; }
+  .login-theme-toggle { top: 14px; right: 14px; min-height: 44px; }
+}

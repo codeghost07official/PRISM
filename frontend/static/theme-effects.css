@@ -1,0 +1,242 @@
+/* =========================================================================
+   J.L. FinCore - theme polish and effects
+
+   Colours and surface treatments are design tokens from webapp/themes.py.
+   This file only decides how those tokens are used:
+     1. shared surfaces and interactions (every theme)
+     2. the ambient background layer
+     3. one short identity block per special theme
+
+   Decorative animation runs only when html[data-effects="on"], and only moves
+   transform and opacity, so it stays cheap for the graphics card.
+   ========================================================================= */
+
+:root {
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fx-sweep: none;      /* each theme switches on the pieces it uses */
+  --fx-dots: none;
+}
+
+/* ---------- 1. Surfaces -------------------------------------------------- */
+
+.card {
+  background: var(--card-bg);
+  box-shadow: var(--card-edge), var(--card-shadow);
+  transition: box-shadow .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease);
+}
+.stat.primary { background: linear-gradient(160deg, var(--accent-soft), transparent 62%), var(--card-bg); }
+.sub-card, .chart, .format-note, .accent-preview { box-shadow: var(--card-edge); }
+
+/* Only small, self-contained cards lift. Large form and table cards stay still. */
+@media (hover: hover) {
+  .stat:hover, .feature:hover, .chart:hover, .sub-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-edge), var(--card-shadow-hover);
+    border-color: var(--accent-ring);
+  }
+  .nav-link:hover { transform: translateX(2px); }
+}
+.stat, .feature, .chart, .sub-card { transition: box-shadow .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease); }
+
+.sidebar { box-shadow: 1px 0 0 var(--border), 12px 0 32px -28px var(--shadow); }
+
+/* ---------- Interactions ------------------------------------------------- */
+
+.btn { transition: background-color .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease), transform .12s var(--ease); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+.btn-primary { background: var(--btn-bg); }
+.btn-primary:hover { background: var(--btn-bg); box-shadow: 0 6px 20px -6px var(--accent-glow); filter: brightness(1.05); }
+.nav-link { transition: background-color .18s var(--ease), color .18s var(--ease), transform .18s var(--ease), box-shadow .18s var(--ease); }
+.icon-btn { transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
+.icon-btn:active { transform: scale(0.92); }
+.input { transition: border-color .15s var(--ease), box-shadow .15s var(--ease), background-color .15s var(--ease); }
+.input:focus { box-shadow: 0 0 0 4px var(--accent-soft); }
+.table tbody tr { transition: background-color .12s var(--ease); }
+.badge, .flash { transition: background-color .2s var(--ease); }
+
+/* Applied for a moment while the theme changes, so colours fade rather than jump. */
+.theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after {
+  transition: background-color .4s var(--ease), color .4s var(--ease), border-color .4s var(--ease),
+              fill .4s var(--ease), box-shadow .4s var(--ease) !important;
+}
+.theme-switching .theme-fx { opacity: 0; }
+
+/* ---------- Entrances ---------------------------------------------------- */
+
+.content { animation: fx-page-in .32s var(--ease); }
+.analytics-body > * { animation: fx-fade .3s var(--ease); }
+.flash { animation: fx-page-in .28s var(--ease); }
+dialog[open] { animation: fx-dialog-in .22s var(--ease); }
+dialog[open]::backdrop { animation: fx-fade .22s var(--ease); background: var(--overlay); }
+@keyframes fx-page-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fx-dialog-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+@keyframes fx-fade { from { opacity: 0; } }
+
+/* ---------- 2. Ambient layer: sits behind every card and control ---------- */
+
+.theme-fx { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; transition: opacity .5s var(--ease); }
+.fx-orb { position: absolute; display: block; width: 70vmax; height: 70vmax; border-radius: 50%; will-change: transform; }
+.fx-orb-a { top: -38vmax; right: -18vmax; background: radial-gradient(closest-side, var(--ambient-a), transparent); }
+.fx-orb-b { bottom: -42vmax; left: -10vmax; background: radial-gradient(closest-side, var(--ambient-b), transparent); }
+.fx-sweep {
+  display: var(--fx-sweep); position: absolute; top: -50vh; left: 0; width: 34vw; height: 200vh;
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  transform: translateX(-60vw) rotate(18deg); will-change: transform;
+}
+.fx-dot { display: none; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--fx-dot-colour, var(--text)); will-change: transform; }
+html[data-effects="on"] .fx-dot { display: var(--fx-dots); }
+
+.fx-dot:nth-child(4)  { left: 24%; top: 12%; --delay: 0s; }
+.fx-dot:nth-child(5)  { left: 31%; top: 58%; --delay: -3s; width: 3px; height: 3px; }
+.fx-dot:nth-child(6)  { left: 38%; top: 27%; --delay: -7s; width: 5px; height: 5px; }
+.fx-dot:nth-child(7)  { left: 45%; top: 74%; --delay: -11s; }
+.fx-dot:nth-child(8)  { left: 52%; top: 8%;  --delay: -5s; width: 3px; height: 3px; }
+.fx-dot:nth-child(9)  { left: 60%; top: 46%; --delay: -14s; width: 5px; height: 5px; }
+.fx-dot:nth-child(10) { left: 67%; top: 83%; --delay: -2s; }
+.fx-dot:nth-child(11) { left: 74%; top: 19%; --delay: -9s; width: 3px; height: 3px; }
+.fx-dot:nth-child(12) { left: 81%; top: 64%; --delay: -16s; width: 5px; height: 5px; }
+.fx-dot:nth-child(13) { left: 88%; top: 35%; --delay: -6s; }
+.fx-dot:nth-child(14) { left: 94%; top: 90%; --delay: -12s; width: 3px; height: 3px; }
+.fx-dot:nth-child(15) { left: 98%; top: 5%;  --delay: -18s; }
+
+html[data-effects="on"] .fx-orb-a { animation: fx-drift-a 46s ease-in-out infinite alternate; }
+html[data-effects="on"] .fx-orb-b { animation: fx-drift-b 58s ease-in-out infinite alternate; }
+
+@keyframes fx-drift-a { to { transform: translate3d(-9vw, 7vh, 0) scale(1.12); } }
+@keyframes fx-drift-b { to { transform: translate3d(11vw, -8vh, 0) scale(1.08); } }
+@keyframes fx-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes fx-sweep-across { 0% { transform: translateX(-60vw) rotate(18deg); } 58%, 100% { transform: translateX(150vw) rotate(18deg); } }
+@keyframes fx-twinkle { from { opacity: 0.12; } to { opacity: 0.7; } }
+@keyframes fx-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.75; } 85% { opacity: 0.45; } 100% { transform: translateY(-112vh); opacity: 0; } }
+@keyframes fx-snow {
+  0% { transform: translate3d(0, -4vh, 0); }
+  25% { transform: translate3d(16px, 24vh, 0); }
+  50% { transform: translate3d(-12px, 52vh, 0); }
+  75% { transform: translate3d(14px, 78vh, 0); }
+  100% { transform: translate3d(-8px, 106vh, 0); }
+}
+@keyframes fx-band { 0% { transform: translateX(-130%); } 45%, 100% { transform: translateX(330%); } }
+@keyframes fx-rail { 0% { transform: translateY(-100%); } 70%, 100% { transform: translateY(420%); } }
+@keyframes fx-glint { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* Reusable pieces that identity blocks switch on */
+.stat, .feature, .chart, .sub-card { position: relative; overflow: hidden; }
+.stat.primary::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent, var(--sheen), transparent);
+}
+.stat::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; pointer-events: none; opacity: 0; }
+
+/* ---------- 3. Special theme identities ---------------------------------- */
+
+/* White & Teal: a slow teal aurora, crisp hairlines and soft glass-like cards */
+html[data-theme="white-teal"] { --radius-lg: 18px; }
+html[data-theme="white-teal"] .stat::before { opacity: 1; background: linear-gradient(90deg, var(--accent), var(--ambient-solid), transparent); }
+html[data-theme="white-teal"] .nav-link[aria-current="page"] { background: linear-gradient(90deg, var(--accent-soft), transparent); }
+html[data-theme="white-teal"] .page-header h1 { background: linear-gradient(90deg, var(--text) 40%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme="white-teal"][data-effects="on"] .stat.primary::after { opacity: 1; animation: fx-band 11s ease-in-out infinite; }
+html[data-theme="white-teal"][data-effects="on"] .fx-orb-a { animation: fx-drift-a 30s ease-in-out infinite alternate, fx-breathe 9s ease-in-out infinite alternate; }
+
+/* Midnight Blue & Silver: a slow beam of light passing over a field of quiet stars */
+html[data-theme="midnight-silver"] { --fx-sweep: block; --fx-dots: block; --fx-dot-colour: var(--text-2); }
+html[data-theme="midnight-silver"] .card { border-top-color: var(--accent-ring); }
+html[data-theme="midnight-silver"] .nav-link[aria-current="page"] { background: linear-gradient(90deg, var(--surface-3), transparent); }
+html[data-theme="midnight-silver"][data-effects="on"] .fx-sweep { animation: fx-sweep-across 24s ease-in-out infinite; }
+html[data-theme="midnight-silver"] .fx-dot { opacity: 0.35; }
+html[data-theme="midnight-silver"][data-effects="on"] .fx-dot { animation: fx-twinkle 7s ease-in-out var(--delay) infinite alternate; }
+
+/* Emerald & Champagne: gold flecks rising through deep green, and a champagne shimmer */
+html[data-theme="emerald-champagne"] { --fx-dots: block; --fx-dot-colour: var(--accent); }
+html[data-theme="emerald-champagne"] .fx-dot { top: 102%; }
+html[data-theme="emerald-champagne"] .card { border-color: var(--accent-soft); }
+html[data-theme="emerald-champagne"] .stat::before { opacity: 1; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+html[data-theme="emerald-champagne"] .eyebrow { letter-spacing: 0.14em; }
+html[data-theme="emerald-champagne"][data-effects="on"] .fx-dot { animation: fx-rise 24s linear var(--delay) infinite; }
+html[data-theme="emerald-champagne"][data-effects="on"] .stat.primary::after { opacity: 1; animation: fx-band 8s ease-in-out infinite; }
+
+/* Burgundy & Rose Gold: warm breathing light, with a rose-gold reflection when a card is touched */
+html[data-theme="burgundy-rose"] { --radius-lg: 14px; }
+html[data-theme="burgundy-rose"] .btn-primary { box-shadow: 0 4px 16px -6px var(--accent-glow); }
+html[data-theme="burgundy-rose"] :is(.stat, .feature, .sub-card)::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; pointer-events: none; opacity: 1;
+  background: linear-gradient(100deg, transparent, var(--sheen), transparent);
+  transform: translateX(-140%); transition: transform .9s var(--ease);
+}
+html[data-theme="burgundy-rose"] :is(.stat, .feature, .sub-card):hover::after { transform: translateX(300%); }
+html[data-theme="burgundy-rose"][data-effects="on"] .fx-orb { animation: fx-breathe 10s ease-in-out infinite alternate; }
+
+/* Graphite & Copper: brushed metal, sharper corners and a copper light running along the rail */
+html[data-theme="graphite-copper"] { --radius-lg: 10px; --radius: 8px; --radius-sm: 6px; }
+html[data-theme="graphite-copper"] .theme-fx::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, var(--sheen) 0 1px, transparent 1px 4px); opacity: 0.25;
+}
+html[data-theme="graphite-copper"] .sidebar { overflow: hidden; }
+html[data-theme="graphite-copper"] .sidebar::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 2px; height: 25%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--accent), transparent);
+}
+html[data-theme="graphite-copper"][data-effects="on"] .sidebar::after { animation: fx-rail 12s ease-in-out infinite; }
+html[data-theme="graphite-copper"] .stat::before { opacity: 0; background: linear-gradient(90deg, var(--accent), transparent); transition: opacity .25s var(--ease); }
+html[data-theme="graphite-copper"] .stat:hover::before { opacity: 1; }
+html[data-theme="graphite-copper"] .btn-primary { border-color: var(--accent-strong); }
+
+/* Christmas Special: drifting snow, a soft string of lights and warm pine-and-berry glow */
+html[data-theme="christmas"] { --fx-dots: block; --fx-dot-colour: var(--text); }
+html[data-theme="christmas"] .fx-dot { top: -2%; opacity: 0.55; }
+html[data-theme="christmas"][data-effects="on"] .fx-dot { animation: fx-snow 22s linear var(--delay) infinite; }
+html[data-theme="christmas"] .marquee { position: relative; }
+html[data-theme="christmas"] .marquee::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(circle 3px at 12px 4px, var(--accent) 95%, transparent) 0 0 / 48px 8px repeat-x,
+    radial-gradient(circle 3px at 36px 4px, var(--expense) 95%, transparent) 0 0 / 48px 8px repeat-x;
+}
+html[data-theme="christmas"][data-effects="on"] .marquee::after { animation: fx-glint 5s ease-in-out infinite alternate; }
+
+/* Diwali Special: fireworks over a midnight sky, gold detailing and a small row of diyas */
+.fx-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.86; }
+html[data-theme="diwali"] .card { border-color: rgba(245, 185, 66, 0.2); }
+html[data-theme="diwali"] .stat::before { opacity: 1; background: linear-gradient(90deg, transparent, var(--accent), var(--expense), transparent); }
+html[data-theme="diwali"] .nav-link[aria-current="page"] { background: linear-gradient(90deg, var(--accent-soft), transparent); box-shadow: inset 2px 0 0 var(--accent), 0 0 18px -8px var(--accent-glow); }
+/* Text outside cards can sit in front of a burst, so it carries a soft dark halo. */
+html[data-theme="diwali"] .content :is(h1, h2, h3, h4, p, label, legend, .eyebrow, .hint, .subsection-title) { text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg), 0 1px 2px var(--bg); }
+html[data-theme="diwali"] .eyebrow { letter-spacing: 0.14em; }
+html[data-theme="diwali"] .btn-primary { box-shadow: 0 4px 18px -6px var(--accent-glow); }
+html[data-theme="diwali"] .marquee { position: relative; }
+html[data-theme="diwali"] .marquee::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 6px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(circle 2px at 10px 3px, var(--accent) 95%, transparent) 0 0 / 56px 6px repeat-x,
+    radial-gradient(circle 2px at 38px 3px, var(--expense) 95%, transparent) 0 0 / 56px 6px repeat-x;
+}
+html[data-theme="diwali"] .sidebar-footer { position: relative; }
+html[data-theme="diwali"] .sidebar-footer::before {
+  content: ""; position: absolute; left: 50%; bottom: calc(100% + 12px); width: 108px; height: 40px; margin-left: -54px; pointer-events: none;
+  background: url("diya.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 7px rgba(255, 170, 70, 0.7));
+}
+html[data-theme="diwali"][data-effects="on"] .sidebar-footer::before { animation: fx-glint 2.8s ease-in-out infinite alternate; }
+html[data-theme="diwali"][data-effects="on"] .marquee::after { animation: fx-glint 4s ease-in-out infinite alternate; }
+html[data-theme="diwali"][data-effects="on"] .stat.primary::after { opacity: 1; animation: fx-band 9s ease-in-out infinite; }
+@media (max-height: 760px) { html[data-theme="diwali"] .sidebar-footer::before { display: none; } }
+.theme-preview-diwali .theme-sample { position: relative; }
+.theme-preview-diwali .theme-sample::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle 1.5px at 72% 22%, #ffe9b0 95%, transparent),
+    radial-gradient(circle 1px at 66% 14%, #ffce70 95%, transparent), radial-gradient(circle 1px at 78% 13%, #ff9630 95%, transparent),
+    radial-gradient(circle 1px at 63% 26%, #be88ff 95%, transparent), radial-gradient(circle 1px at 81% 28%, #ffce70 95%, transparent),
+    radial-gradient(circle 1px at 72% 9%, #be88ff 95%, transparent), radial-gradient(circle 1px at 72% 35%, #ff9630 95%, transparent),
+    radial-gradient(circle 26px at 72% 22%, rgba(255, 190, 90, 0.2), transparent);
+}
+
+/* ---------- Motion preferences ------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-fx *, .sidebar::after, .sidebar-footer::before, .stat::after, .marquee::after { animation: none !important; }
+  .fx-fireworks { display: none; }
+  .fx-dot, .fx-sweep { display: none !important; }
+  .stat:hover, .feature:hover, .chart:hover, .sub-card:hover, .nav-link:hover, .btn:active, .icon-btn:active { transform: none; }
+  .content, .flash, dialog[open], dialog[open]::backdrop, .analytics-body > * { animation: none; }
+}

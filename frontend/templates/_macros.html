@@ -23,6 +23,18 @@
 {%- elif name == 'chart' -%}<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
 {%- elif name == 'eye' -%}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
 {%- elif name == 'shield' -%}<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>
+{%- elif name == 'palette' -%}<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2 0-1.5 1-2 2.5-2H15c2.5 0 6-1 6-5"/>
+{%- elif name == 'pause' -%}<path d="M9 5v14M15 5v14"/>
+{%- elif name == 'play' -%}<path d="M7 4.5v15l12-7.5-12-7.5Z"/>
+{%- elif name == 'up' -%}<path d="m6 15 6-6 6 6"/>
+{%- elif name == 'down' -%}<path d="m6 9 6 6 6-6"/>
+{%- elif name == 'file-down' -%}<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M12 12v6m0 0-3-3m3 3 3-3"/>
+{%- elif name == 'settings' -%}<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
+{%- elif name == 'volume' -%}<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>
+{%- elif name == 'volume-off' -%}<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m17 9.500 5 5M22 9.500l-5 5"/>
+{%- elif name == 'mic' -%}<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
+{%- elif name == 'send' -%}<path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/>
+{%- elif name == 'chat' -%}<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>
 {%- elif name == 'check' -%}<path d="m5 12 5 5 9-10"/>
 {%- elif name == 'alert' -%}<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>
 {%- endif -%}
@@ -45,6 +57,37 @@
 {% endwith %}
 {%- endmacro %}
 
+{% macro brand_mark() -%}
+<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="brand-mark-bg" width="32" height="32" rx="8"/><text class="brand-mark-text" x="16" y="21" text-anchor="middle">JL</text></svg>
+{%- endmacro %}
+
+{# The moving welcome message. Screen readers get one plain copy; the moving copies are hidden from them. #}
+{% macro marquee(message) -%}
+<section class="marquee" aria-label="Welcome message" data-marquee>
+  <p class="visually-hidden">{{ message }}</p>
+  <div class="marquee-viewport" aria-hidden="true">
+    <div class="marquee-track">
+      <span class="marquee-group">{{ message }}</span>
+      <span class="marquee-group" aria-hidden="true">{{ message }}</span>
+    </div>
+  </div>
+  <button type="button" class="icon-btn sound-quick" data-sound-toggle aria-pressed="false" aria-label="Mute sound effects" title="Mute sound effects" data-save="{{ url_for('customization.save_sound') }}" data-csrf="{{ csrf_token() }}"><span class="sound-icon-on">{{ icon('volume', 16) }}</span><span class="sound-icon-off">{{ icon('volume-off', 16) }}</span></button>
+  <button type="button" class="icon-btn marquee-pause" data-marquee-toggle aria-pressed="false" aria-label="Pause welcome message" title="Pause or play the moving message">{{ icon('pause', 16) }}</button>
+</section>
+{%- endmacro %}
+
+{# A list of every problem at the top of a form, each linking to its field. #}
+{% macro error_summary(errors, fields, prefix='') -%}
+{% if errors %}
+<div class="error-summary" role="alert">
+  <h3>Please correct {{ 'this problem' if errors|length == 1 else 'these problems' }}:</h3>
+  <ul>
+    {% for name, target in fields %}{% if errors.get(name) %}<li><a href="#{{ prefix }}{{ target }}">{{ errors[name] }}</a></li>{% endif %}{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{%- endmacro %}
+
 {% macro field_error(errors, name, prefix='') -%}
 {% if errors.get(name) %}<p class="field-error" id="{{ prefix }}{{ name }}-error">{{ errors[name] }}</p>{% endif %}
 {%- endmacro %}
@@ -57,8 +100,9 @@
 {% macro transaction_fields(values, errors, prefix) %}
 <div class="form-grid">
   <div class="field span-6">
-    <span class="label" id="{{ prefix }}type-label">Type</span>
-    <div class="segmented type-toggle" role="radiogroup" aria-labelledby="{{ prefix }}type-label">
+    <fieldset class="field">
+    <legend>Type <span class="req" aria-hidden="true">*</span></legend>
+    <div class="segmented type-toggle">
       {% for value, label in [('expense', 'Expense (money out)'), ('income', 'Income (money in)')] %}
       <input type="radio" id="{{ prefix }}type-{{ value }}" name="transaction_type" value="{{ value }}"
              {% if values.get('transaction_type', 'expense') == value %}checked{% endif %} required data-type-radio>
@@ -67,10 +111,11 @@
     </div>
     <p class="hint">Choose Expense for money you paid, or Income for money you received.</p>
     {{ field_error(errors, 'transaction_type', prefix) }}
+    </fieldset>
   </div>
 
   <div class="field span-3">
-    <label for="{{ prefix }}name">Name</label>
+    <label for="{{ prefix }}name">Name <span class="req" aria-hidden="true">*</span></label>
     <input class="input" id="{{ prefix }}name" name="transaction_name" type="text" maxlength="100" required
            value="{{ values.get('transaction_name', '') }}" placeholder="What was it for? e.g. Groceries, Salary, Electricity bill"
            {{ invalid(errors, 'transaction_name', prefix) }}>
@@ -78,7 +123,7 @@
   </div>
 
   <div class="field span-3">
-    <label for="{{ prefix }}amount">Amount</label>
+    <label for="{{ prefix }}amount">Amount <span class="req" aria-hidden="true">*</span></label>
     <div class="input-prefix">
       <span aria-hidden="true">₹</span>
       <input class="input num" id="{{ prefix }}amount" name="amount" type="number" inputmode="decimal"
@@ -89,14 +134,14 @@
   </div>
 
   <div class="field span-3">
-    <label for="{{ prefix }}date">Date</label>
+    <label for="{{ prefix }}date">Date <span class="req" aria-hidden="true">*</span></label>
     <input class="input" id="{{ prefix }}date" name="transaction_date" type="date" min="1900-01-01" max="2100-12-31" required
            value="{{ values.get('transaction_date', '') }}" {{ invalid(errors, 'transaction_date', prefix) }}>
     {{ field_error(errors, 'transaction_date', prefix) }}
   </div>
 
   <div class="field span-3">
-    <label for="{{ prefix }}time">Time</label>
+    <label for="{{ prefix }}time">Time <span class="req" aria-hidden="true">*</span></label>
     <input class="input" id="{{ prefix }}time" name="transaction_time" type="time" required
            value="{{ values.get('transaction_time', '') }}" {{ invalid(errors, 'transaction_time', prefix) }}>
     {{ field_error(errors, 'transaction_time', prefix) }}
