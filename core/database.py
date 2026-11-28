@@ -1,4 +1,5 @@
 import os
+import threading
 from calendar import month_name
 from contextlib import contextmanager
 from datetime import date, datetime, time, timezone
@@ -9,6 +10,9 @@ import libsql
 MONEY_COLUMNS = ("amount", "total", "average", "largest", "income", "expense", "total_spent", "average_amount")
 DATE_COLUMNS = ("transaction_date", "first_date", "last_date")
 STAMP_COLUMNS = ("created_at", "updated_at")
+
+
+saved = threading.local()
 
 
 class DatabaseError(Exception):
@@ -89,22 +93,38 @@ def commit(connection):
         raise DatabaseError(str(error)) from error
 
 
+def open_connection():
+    connection = getattr(saved, "connection", None)
+    if connection is None:
+        try:
+            connection = connect()
+        except Exception as error:
+            raise DatabaseError(str(error)) from error
+        Cursor(connection).execute("PRAGMA foreign_keys = ON")
+        saved.connection = connection
+    return connection
+
+
+def close_connection():
+    connection = getattr(saved, "connection", None)
+    saved.connection = None
+    if connection is not None:
+        try:
+            connection.rollback()
+            connection.close()
+        except Exception:
+            pass
+
+
 @contextmanager
 def get_cursor():
+    connection = open_connection()
     try:
-        connection = connect()
-    except Exception as error:
-        raise DatabaseError(str(error)) from error
-    cursor = Cursor(connection)
-    try:
-        cursor.execute("PRAGMA foreign_keys = ON")
-        yield cursor
+        yield Cursor(connection)
         commit(connection)
     except Exception:
-        connection.rollback()
+        close_connection()
         raise
-    finally:
-        connection.close()
 
 
 CREATE_TABLES = [
