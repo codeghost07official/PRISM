@@ -14,7 +14,7 @@ Many people never track their day-to-day spending. Small payments add up unnotic
 records it is hard to answer simple questions: *How much did I spend this month? Where did most
 of it go? Am I saving anything?*
 
-J.L. FinCore keeps every income and expense record in a MySQL database, analyses the records
+J.L. FinCore keeps every income and expense record in a Turso cloud database (libSQL, SQLite-compatible SQL), analyses the records
 with **Pandas** and **NumPy**, and draws charts with **Matplotlib**. Each user has a private,
 password-protected account and can personalise how the application looks.
 
@@ -64,8 +64,8 @@ If a period has too little data for a chart, the page explains why instead of sh
 | Language | Python 3.12 |
 | Data analysis | Pandas, NumPy |
 | Visualisation | Matplotlib |
-| Web framework | Flask, running on your own computer |
-| Database | MySQL, running on your own computer (`mysql-connector-python`) |
+| Web framework | Flask (Gunicorn in production on Render) |
+| Database | Turso cloud database, libSQL/SQLite-compatible (`libsql`) |
 | Frontend | HTML5, CSS3, JavaScript (no frameworks, no external CDNs) |
 | Supporting libraries | Pillow (images), openpyxl and xlrd (Excel), google-genai (assistant) |
 | AI models | Google Gemini: `gemini-3.8-flash` (chat), `gemini-3.8-flash-tts` (speech), `gemini-3.5-transcribe` (voice input) |
@@ -321,8 +321,7 @@ storage turned off.
 
 | Concept | Where it is used |
 |---|---|
-| Connecting Python to MySQL | `connect()`, `get_cursor()`: `mysql.connector.connect()`, `cursor()`, `execute()`, `fetchone()`, `fetchall()` |
-| CREATE DATABASE | `create_database()` |
+| Connecting Python to SQL | `connect()`, `get_cursor()`: `libsql.connect()`, `execute()`, `fetchone()`, `fetchall()`, `commit()`, `rollback()` |
 | CREATE TABLE, PRIMARY KEY, FOREIGN KEY, UNIQUE, CHECK | `CREATE_TABLES` |
 | INSERT | `add_user()`, `add_transaction()`, `add_many_transactions()` |
 | SELECT … WHERE, BETWEEN, IS NOT NULL | `get_transactions_between()`, `search_conditions()` |
@@ -333,19 +332,21 @@ storage turned off.
 | HAVING | `get_recurring_expenses()`: expenses paid two or more times |
 | ORDER BY | all list queries |
 | ROUND() | totals and averages; amounts on insert/update |
-| LCASE(), UCASE(), TRIM() | case-insensitive login, cleaning names, grouping expense names |
-| LEFT(), LENGTH() | description preview in the Transactions table |
+| LOWER(), UPPER(), TRIM() | case-insensitive login, cleaning names, grouping expense names |
+| substr(), LENGTH() | description preview in the Transactions table |
 | INSTR() | the search box |
-| NOW(), CURRENT_TIMESTAMP | `created_at` defaults, chatbot timestamps |
-| DAY(), MONTH(), YEAR(), MONTHNAME(), DAYNAME() | `get_monthly_summary()`, `get_account_overview()`, day names in `search_transactions()` |
+| CURRENT_TIMESTAMP | `created_at` defaults, chatbot timestamps |
+| strftime() for day, month and year | `get_monthly_summary()`, `get_account_overview()`, day names in `search_transactions()` |
 | Equi-join | `get_account_overview()`: `users u, transactions t WHERE u.user_id = t.user_id` |
 
-### MySQL, exactly as in the syllabus
+### The database
 
-J.L. FinCore uses MySQL on your own computer: host `localhost`, user `root`, database `Prism`, with the
-password read from `.env`. All connection code and all SQL for users and transactions are in
-`core/database.py`, written with `mysql.connector` and `%s` placeholders. You can open the `Prism`
-database in MySQL Workbench to show the tables and run the same queries during the practical.
+J.L. FinCore uses a Turso cloud database. Turso runs libSQL, which understands SQLite's SQL, so the
+syllabus statements work with SQLite spellings (`LOWER()` for `LCASE()`, `substr()` for `LEFT()`,
+`strftime()` for `MONTH()`/`YEAR()`). The address and token are read from `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN`. All connection code and all SQL for users and transactions are in
+`core/database.py`, written with `libsql` and `?` placeholders. The Turso dashboard's SQL shell can
+show the tables and run the same queries during the practical.
 
 `webapp/customization.py` and `webapp/chatbot_store.py` keep settings and assistant data in the same
 database. They use `get_cursor()` from `core/database.py`, so there is only one connection setup.
@@ -405,17 +406,13 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 pip install -r requirements.txt
 ```
 
-**3. Start MySQL**
+**3. Create the Turso database**
 
-The MySQL service (`MySQL80`) normally starts with Windows. If it is stopped, start it from the
-Services app, or run this in an administrator PowerShell:
+Create a database in the Turso dashboard (or with `turso db create fincore`), then copy its URL
+(`libsql://...turso.io`) and create an auth token (`turso db tokens create fincore`).
 
-```powershell
-Start-Service MySQL80
-```
-
-You do not need to create anything yourself. When J.L. FinCore starts, it creates the `Prism` database
-and every table if they do not exist yet. Existing records are never deleted.
+You do not need to create any tables yourself. When J.L. FinCore starts, it creates every table if it
+does not exist yet. Existing records are never deleted.
 
 **4. Configure environment variables**
 
@@ -427,7 +424,8 @@ Edit `.env` and set:
 
 | Variable | Value |
 |---|---|
-| `MYSQL_PASSWORD` | your MySQL `root` password (host `localhost`, database `Prism`) |
+| `TURSO_DATABASE_URL` | the database URL, `libsql://<database>-<organisation>.turso.io` |
+| `TURSO_AUTH_TOKEN` | the database auth token |
 | `SECRET_KEY` | a long random string: `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `SESSION_COOKIE_SECURE` | `false` |
 | `TIMEZONE_OFFSET_MINUTES` | `330` for India (UTC+5:30) |
@@ -436,17 +434,17 @@ Edit `.env` and set:
 
 `.env` is listed in `.gitignore`, so it is not committed.
 
-**5. Copy records from the old Neon database (once, optional)**
+**5. Copy records from the old local MySQL database (once, optional)**
 
-If you used the earlier version of J.L. FinCore on Neon, keep its connection string as `DATABASE_URL`
-in `.env` and run:
+If you used the earlier version of J.L. FinCore with local MySQL, keep `MYSQL_PASSWORD` in `.env`, make
+sure `mysql-connector-python` is still installed, and run:
 
 ```powershell
-python migrate_from_neon.py
+python migrate_mysql_to_turso.py
 ```
 
-It only reads Neon, copies users, transactions, settings, conversations and memories into `Prism`, and
-skips anything already copied, so it is safe to run again. Afterwards `DATABASE_URL` can be removed.
+It only reads MySQL, copies users, transactions, settings, conversations and memories into Turso, and
+skips anything already copied, so it is safe to run again. Afterwards `MYSQL_PASSWORD` can be removed.
 
 **6. Start the application**
 
@@ -454,8 +452,20 @@ skips anything already copied, so it is safe to run again. Afterwards `DATABASE_
 python -m webapp.app
 ```
 
-Or double-click `run_local.bat`. Then open <http://127.0.0.1:5000>. The database is on your computer,
-so no internet connection is needed except for the AI assistant.
+Or double-click `run_local.bat`. Then open <http://127.0.0.1:5000>. The database is in the cloud, so an
+internet connection is needed.
+
+**7. Deploy on Render**
+
+Create a Render **Web Service** from the repository (runtime Python; `.python-version` selects 3.12):
+
+| Setting | Value |
+|---|---|
+| Build command | `pip install -r requirements.txt` |
+| Start command | `gunicorn webapp.app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 180` |
+
+In **Environment**, add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `SECRET_KEY`, `SESSION_COOKIE_SECURE=true`,
+`TIMEZONE_OFFSET_MINUTES`, and the `GEMINI_*` variables. The local Ollama provider is not available on Render.
 
 ## 14. License
 

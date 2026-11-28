@@ -1,57 +1,116 @@
 import os
+from calendar import month_name
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timezone
+from decimal import Decimal
 
-import mysql.connector
+import libsql
 
-HOST = "localhost"
-USER = "root"
-DATABASE_NAME = "Prism"
+MONEY_COLUMNS = ("amount", "total", "average", "largest", "income", "expense", "total_spent", "average_amount")
+DATE_COLUMNS = ("transaction_date", "first_date", "last_date")
+STAMP_COLUMNS = ("created_at", "updated_at")
 
 
-def connect(use_database=True):
-    return mysql.connector.connect(
-        host=HOST,
-        user=USER,
-        password=os.environ.get("MYSQL_PASSWORD", ""),
-        database=DATABASE_NAME if use_database else None,
-        charset="utf8mb4",
-        autocommit=True,
-        client_flags=[mysql.connector.ClientFlag.FOUND_ROWS],
+class DatabaseError(Exception):
+    pass
+
+
+def connect():
+    return libsql.connect(
+        database=os.environ.get("TURSO_DATABASE_URL", ""),
+        auth_token=os.environ.get("TURSO_AUTH_TOKEN", ""),
     )
+
+
+def to_database_value(value):
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int) and not -2**31 <= value < 2**31:
+        return str(value)
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, time):
+        return value.strftime("%H:%M:%S")
+    return value
+
+
+def to_python_row(row):
+    for column, value in row.items():
+        if value is None or not isinstance(value, (str, float)):
+            continue
+        if column in MONEY_COLUMNS and isinstance(value, float):
+            row[column] = Decimal(str(round(value, 2)))
+        elif column in DATE_COLUMNS and isinstance(value, str):
+            row[column] = date.fromisoformat(value[:10])
+        elif column == "transaction_time" and isinstance(value, str):
+            row[column] = time.fromisoformat(value)
+        elif column in STAMP_COLUMNS and isinstance(value, str):
+            row[column] = datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+    return row
+
+
+class Cursor:
+    def __init__(self, connection):
+        self.connection = connection
+        self.result = None
+        self.lastrowid = None
+        self.rowcount = -1
+
+    def execute(self, sql, params=()):
+        values = tuple(to_database_value(value) for value in params)
+        try:
+            self.result = self.connection.execute(sql, values)
+        except Exception as error:
+            raise DatabaseError(str(error)) from error
+        self.lastrowid = self.result.lastrowid
+        self.rowcount = self.result.rowcount
+
+    def executemany(self, sql, rows):
+        for row in rows:
+            self.execute(sql, row)
+
+    def fetchall(self):
+        names = [column[0] for column in self.result.description or ()]
+        return [to_python_row(dict(zip(names, row))) for row in self.result.fetchall()]
+
+    def fetchone(self):
+        rows = self.fetchall()
+        return rows[0] if rows else None
+
+
+def commit(connection):
+    try:
+        connection.commit()
+    except Exception as error:
+        raise DatabaseError(str(error)) from error
 
 
 @contextmanager
 def get_cursor():
-    connection = connect()
-    cursor = connection.cursor(dictionary=True)
     try:
+        connection = connect()
+    except Exception as error:
+        raise DatabaseError(str(error)) from error
+    cursor = Cursor(connection)
+    try:
+        cursor.execute("PRAGMA foreign_keys = ON")
         yield cursor
+        commit(connection)
+    except Exception:
+        connection.rollback()
+        raise
     finally:
-        cursor.close()
         connection.close()
-
-
-def to_clock_times(rows):
-    for row in rows:
-        value = row.get("transaction_time")
-        if isinstance(value, timedelta):
-            row["transaction_time"] = (datetime.min + value).time()
-    return rows
-
-
-def create_database():
-    connection = connect(use_database=False)
-    cursor = connection.cursor()
-    cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DATABASE_NAME} CHARACTER SET utf8mb4")
-    cursor.close()
-    connection.close()
 
 
 CREATE_TABLES = [
     """
     CREATE TABLE IF NOT EXISTS users (
-        user_id       INT AUTO_INCREMENT PRIMARY KEY,
+        user_id       INTEGER PRIMARY KEY AUTOINCREMENT,
         username      VARCHAR(30)  NOT NULL UNIQUE,
         email         VARCHAR(120) NOT NULL UNIQUE,
         password_hash VARCHAR(255) NOT NULL,
@@ -60,24 +119,23 @@ CREATE_TABLES = [
     """,
     """
     CREATE TABLE IF NOT EXISTS transactions (
-        transaction_id   INT AUTO_INCREMENT PRIMARY KEY,
-        user_id          INT           NOT NULL,
+        transaction_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id          INTEGER       NOT NULL,
         transaction_name VARCHAR(100)  NOT NULL,
-        amount           DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+        amount           REAL          NOT NULL CHECK (amount > 0),
         transaction_type VARCHAR(7)    NOT NULL CHECK (transaction_type IN ('income', 'expense')),
         transaction_date DATE          NOT NULL,
         transaction_time TIME          NOT NULL,
         description      VARCHAR(500),
         created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-        INDEX idx_transactions_user_date (user_id, transaction_date)
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
     )
     """,
+    "CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions (user_id, transaction_date)",
 ]
 
 
 def create_tables():
-    create_database()
     with get_cursor() as cursor:
         for statement in CREATE_TABLES:
             cursor.execute(statement)
@@ -88,7 +146,7 @@ def add_user(username, email, password_hash):
         cursor.execute(
             """
             INSERT INTO users (username, email, password_hash)
-            VALUES (LCASE(TRIM(%s)), LCASE(TRIM(%s)), %s)
+            VALUES (LOWER(TRIM(?)), LOWER(TRIM(?)), ?)
             """,
             (username, email, password_hash),
         )
@@ -100,7 +158,7 @@ def find_user_for_login(username_or_email):
             """
             SELECT user_id, username, password_hash
             FROM users
-            WHERE username = LCASE(TRIM(%s)) OR email = LCASE(TRIM(%s))
+            WHERE username = LOWER(TRIM(?)) OR email = LOWER(TRIM(?))
             """,
             (username_or_email, username_or_email),
         )
@@ -111,14 +169,15 @@ def get_account_overview(user_id):
     with get_cursor() as cursor:
         cursor.execute(
             """
-            SELECT CONCAT(DAY(u.created_at), ' ', LEFT(MONTHNAME(u.created_at), 3), ' ',
-                          YEAR(u.created_at))   AS member_since,
+            SELECT CAST(strftime('%d', u.created_at) AS INTEGER) || ' ' ||
+                   substr('JanFebMarAprMayJunJulAugSepOctNovDec', strftime('%m', u.created_at) * 3 - 2, 3) || ' ' ||
+                   strftime('%Y', u.created_at)  AS member_since,
                    COUNT(*)                     AS total_transactions,
                    MIN(t.transaction_date)      AS first_date,
                    MAX(t.transaction_date)      AS last_date
             FROM users u, transactions t
             WHERE u.user_id = t.user_id
-              AND u.user_id = %s
+              AND u.user_id = ?
             GROUP BY u.created_at
             """,
             (user_id,),
@@ -130,7 +189,7 @@ INSERT_TRANSACTION = """
 INSERT INTO transactions
     (user_id, transaction_name, amount, transaction_type,
      transaction_date, transaction_time, description)
-VALUES (%s, TRIM(%s), ROUND(%s, 2), %s, %s, %s, NULLIF(TRIM(%s), ''))
+VALUES (?, TRIM(?), ROUND(?, 2), ?, ?, ?, NULLIF(TRIM(?), ''))
 """
 
 
@@ -144,13 +203,7 @@ def add_transaction(user_id, transaction_name, amount, transaction_type,
 def add_many_transactions(user_id, records):
     rows = [(user_id,) + record for record in records]
     with get_cursor() as cursor:
-        cursor.execute("START TRANSACTION")
-        try:
-            cursor.executemany(INSERT_TRANSACTION, rows)
-        except mysql.connector.Error:
-            cursor.execute("ROLLBACK")
-            raise
-        cursor.execute("COMMIT")
+        cursor.executemany(INSERT_TRANSACTION, rows)
 
 
 def update_transaction(user_id, transaction_id, transaction_name, amount, transaction_type,
@@ -159,13 +212,13 @@ def update_transaction(user_id, transaction_id, transaction_name, amount, transa
         cursor.execute(
             """
             UPDATE transactions
-            SET transaction_name = TRIM(%s),
-                amount           = ROUND(%s, 2),
-                transaction_type = %s,
-                transaction_date = %s,
-                transaction_time = %s,
-                description      = NULLIF(TRIM(%s), '')
-            WHERE transaction_id = %s AND user_id = %s
+            SET transaction_name = TRIM(?),
+                amount           = ROUND(?, 2),
+                transaction_type = ?,
+                transaction_date = ?,
+                transaction_time = ?,
+                description      = NULLIF(TRIM(?), '')
+            WHERE transaction_id = ? AND user_id = ?
             """,
             (transaction_name, amount, transaction_type, transaction_date, transaction_time,
              description, transaction_id, user_id),
@@ -176,32 +229,32 @@ def update_transaction(user_id, transaction_id, transaction_name, amount, transa
 def delete_transaction(user_id, transaction_id):
     with get_cursor() as cursor:
         cursor.execute(
-            "DELETE FROM transactions WHERE transaction_id = %s AND user_id = %s",
+            "DELETE FROM transactions WHERE transaction_id = ? AND user_id = ?",
             (transaction_id, user_id),
         )
         return cursor.rowcount == 1
 
 
 def delete_several_transactions(user_id, transaction_ids):
-    placeholders = ", ".join(["%s"] * len(transaction_ids))
+    placeholders = ", ".join(["?"] * len(transaction_ids))
     with get_cursor() as cursor:
         cursor.execute(
-            f"DELETE FROM transactions WHERE user_id = %s AND transaction_id IN ({placeholders})",
+            f"DELETE FROM transactions WHERE user_id = ? AND transaction_id IN ({placeholders})",
             [user_id] + list(transaction_ids),
         )
         return cursor.rowcount
 
 
 def search_conditions(user_id, transaction_type, search):
-    conditions = ["user_id = %s"]
+    conditions = ["user_id = ?"]
     params = [user_id]
     if transaction_type:
-        conditions.append("transaction_type = %s")
+        conditions.append("transaction_type = ?")
         params.append(transaction_type)
     if search:
         conditions.append(
-            "(INSTR(LCASE(transaction_name), LCASE(%s)) > 0"
-            " OR (description IS NOT NULL AND INSTR(LCASE(description), LCASE(%s)) > 0))"
+            "(INSTR(LOWER(transaction_name), LOWER(?)) > 0"
+            " OR (description IS NOT NULL AND INSTR(LOWER(description), LOWER(?)) > 0))"
         )
         params.extend([search, search])
     return " AND ".join(conditions), params
@@ -214,17 +267,17 @@ def search_transactions(user_id, transaction_type, search, limit, offset):
             f"""
             SELECT transaction_id, transaction_name, amount, transaction_type,
                    transaction_date, transaction_time, description,
-                   LEFT(DAYNAME(transaction_date), 3)  AS day_name,
-                   LEFT(description, 60)               AS description_preview,
+                   substr('SunMonTueWedThuFriSat', strftime('%w', transaction_date) * 3 + 1, 3) AS day_name,
+                   substr(description, 1, 60)          AS description_preview,
                    LENGTH(description) > 60            AS description_is_long
             FROM transactions
             WHERE {where_sql}
             ORDER BY transaction_date DESC, transaction_time DESC, transaction_id DESC
-            LIMIT %s OFFSET %s
+            LIMIT ? OFFSET ?
             """,
             params + [limit, offset],
         )
-        return to_clock_times(cursor.fetchall())
+        return cursor.fetchall()
 
 
 def count_transactions(user_id, transaction_type, search):
@@ -241,13 +294,13 @@ def get_recent_transactions(user_id, how_many):
             SELECT transaction_name, amount, transaction_type,
                    transaction_date, transaction_time
             FROM transactions
-            WHERE user_id = %s
+            WHERE user_id = ?
             ORDER BY transaction_date DESC, transaction_time DESC, transaction_id DESC
-            LIMIT %s
+            LIMIT ?
             """,
             (user_id, how_many),
         )
-        return to_clock_times(cursor.fetchall())
+        return cursor.fetchall()
 
 
 def get_transactions_between(user_id, start_date, end_date):
@@ -257,13 +310,13 @@ def get_transactions_between(user_id, start_date, end_date):
             SELECT transaction_id, transaction_name, amount, transaction_type,
                    transaction_date, transaction_time, description
             FROM transactions
-            WHERE user_id = %s
-              AND transaction_date BETWEEN %s AND %s
+            WHERE user_id = ?
+              AND transaction_date BETWEEN ? AND ?
             ORDER BY transaction_date, transaction_time, transaction_id
             """,
             (user_id, start_date, end_date),
         )
-        return to_clock_times(cursor.fetchall())
+        return cursor.fetchall()
 
 
 def get_totals_by_type(user_id):
@@ -276,7 +329,7 @@ def get_totals_by_type(user_id):
                    ROUND(AVG(amount), 2)  AS average,
                    MAX(amount)            AS largest
             FROM transactions
-            WHERE user_id = %s
+            WHERE user_id = ?
             GROUP BY transaction_type
             """,
             (user_id,),
@@ -288,35 +341,37 @@ def get_monthly_summary(user_id, year):
     with get_cursor() as cursor:
         cursor.execute(
             """
-            SELECT MONTH(transaction_date)      AS month_number,
-                   MONTHNAME(transaction_date)  AS month_name,
+            SELECT CAST(strftime('%m', transaction_date) AS INTEGER)  AS month_number,
                    ROUND(SUM(CASE WHEN transaction_type = 'income'
                                   THEN amount ELSE 0 END), 2)  AS income,
                    ROUND(SUM(CASE WHEN transaction_type = 'expense'
                                   THEN amount ELSE 0 END), 2)  AS expense
             FROM transactions
-            WHERE user_id = %s
-              AND YEAR(transaction_date) = %s
-            GROUP BY month_number, month_name
+            WHERE user_id = ?
+              AND CAST(strftime('%Y', transaction_date) AS INTEGER) = ?
+            GROUP BY month_number
             ORDER BY month_number
             """,
             (user_id, year),
         )
-        return cursor.fetchall()
+        rows = cursor.fetchall()
+    for row in rows:
+        row["month_name"] = month_name[row["month_number"]]
+    return rows
 
 
 def get_recurring_expenses(user_id, start_date, end_date):
     with get_cursor() as cursor:
         cursor.execute(
             """
-            SELECT UCASE(TRIM(transaction_name))  AS name,
+            SELECT UPPER(TRIM(transaction_name))  AS name,
                    COUNT(*)                       AS times_paid,
                    ROUND(SUM(amount), 2)          AS total_spent,
                    ROUND(AVG(amount), 2)          AS average_amount
             FROM transactions
-            WHERE user_id = %s
+            WHERE user_id = ?
               AND transaction_type = 'expense'
-              AND transaction_date BETWEEN %s AND %s
+              AND transaction_date BETWEEN ? AND ?
             GROUP BY name
             HAVING COUNT(*) >= 2
             ORDER BY total_spent DESC

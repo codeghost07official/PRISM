@@ -13,7 +13,6 @@ import secrets
 import time
 from functools import wraps
 
-import mysql.connector
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -157,9 +156,11 @@ def register():
             try:
                 database.add_user(values["username"], values["email"],
                                   generate_password_hash(password))
-            except mysql.connector.IntegrityError as problem:
-                # MySQL names the UNIQUE key that failed, e.g. "... for key 'users.email'".
-                if str(problem.msg).rstrip("'").endswith("email"):
+            except database.DatabaseError as problem:
+                # The database names the column that failed, e.g. "UNIQUE constraint failed: users.email".
+                if "UNIQUE constraint failed" not in str(problem):
+                    raise
+                if "users.email" in str(problem):
                     errors["email"] = "An account with this email already exists."
                 else:
                     errors["username"] = "This username is already taken."

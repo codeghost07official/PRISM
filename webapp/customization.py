@@ -30,10 +30,10 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     theme            VARCHAR(30) NOT NULL DEFAULT 'dark',
     accent_color     VARCHAR(7),
     seasonal_effects BOOLEAN     NOT NULL DEFAULT TRUE,
-    logo             LONGBLOB,
+    logo             BLOB,
     logo_shape       VARCHAR(5),
     logo_version     BIGINT,
-    banner           LONGBLOB,
+    banner           BLOB,
     banner_shape     VARCHAR(5),
     banner_version   BIGINT,
     sound_enabled    BOOLEAN     NOT NULL DEFAULT TRUE,
@@ -77,7 +77,7 @@ def load_preferences(user_id):
             """
             SELECT display_name, theme, accent_color, seasonal_effects,
                    logo_version, logo_shape, banner_version, banner_shape, sound_enabled, sound_volume
-            FROM user_preferences WHERE user_id = %s
+            FROM user_preferences WHERE user_id = ?
             """,
             (user_id,),
         )
@@ -100,8 +100,8 @@ def _save(user_id, column, value):
     with get_cursor() as cursor:
         cursor.execute(
             f"""
-            INSERT INTO user_preferences (user_id, {column}) VALUES (%s, %s)
-            ON DUPLICATE KEY UPDATE {column} = VALUES({column})
+            INSERT INTO user_preferences (user_id, {column}) VALUES (?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET {column} = excluded.{column}
             """,
             (user_id, value),
         )
@@ -118,10 +118,10 @@ def _save_image(user_id, kind, data, shape, version):
         cursor.execute(
             f"""
             INSERT INTO user_preferences (user_id, {kind}, {kind}_shape, {kind}_version)
-            VALUES (%s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE
-                {kind} = VALUES({kind}), {kind}_shape = VALUES({kind}_shape),
-                {kind}_version = VALUES({kind}_version)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                {kind} = excluded.{kind}, {kind}_shape = excluded.{kind}_shape,
+                {kind}_version = excluded.{kind}_version
             """,
             (user_id, data, shape, version),
         )
@@ -130,14 +130,14 @@ def _save_image(user_id, kind, data, shape, version):
 def _remove_image(user_id, kind):
     with get_cursor() as cursor:
         cursor.execute(
-            f"UPDATE user_preferences SET {kind} = NULL, {kind}_shape = NULL, {kind}_version = NULL WHERE user_id = %s",
+            f"UPDATE user_preferences SET {kind} = NULL, {kind}_shape = NULL, {kind}_version = NULL WHERE user_id = ?",
             (user_id,),
         )
 
 
 def _read_image(user_id, kind):
     with get_cursor() as cursor:
-        cursor.execute(f"SELECT {kind} AS image FROM user_preferences WHERE user_id = %s", (user_id,))
+        cursor.execute(f"SELECT {kind} AS image FROM user_preferences WHERE user_id = ?", (user_id,))
         row = cursor.fetchone()
     return bytes(row["image"]) if row and row["image"] is not None else None
 
@@ -328,8 +328,8 @@ def save_sound():
     with get_cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO user_preferences (user_id, sound_enabled, sound_volume) VALUES (%s, %s, %s)
-            ON DUPLICATE KEY UPDATE sound_enabled = VALUES(sound_enabled), sound_volume = VALUES(sound_volume)
+            INSERT INTO user_preferences (user_id, sound_enabled, sound_volume) VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET sound_enabled = excluded.sound_enabled, sound_volume = excluded.sound_volume
             """,
             (session["user_id"], enabled, volume),
         )

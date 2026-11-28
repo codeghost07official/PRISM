@@ -16,7 +16,6 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-import mysql.connector
 from dotenv import load_dotenv
 from flask import (Flask, Response, abort, flash, g, redirect, render_template,
                    request, session, url_for)
@@ -79,12 +78,12 @@ def before_each_request():
         return None
     if request.endpoint == "about" and "user_id" not in session:
         return None
-    if os.environ.get("MYSQL_PASSWORD") is None:
+    if not os.environ.get("TURSO_DATABASE_URL") or not os.environ.get("TURSO_AUTH_TOKEN"):
         return error_page(503, "Database not configured",
-                          "J.L. FinCore is not connected to MySQL yet. Add your MySQL root password as "
-                          "MYSQL_PASSWORD in the .env file, then restart the app.")
+                          "J.L. FinCore is not connected to its Turso database yet. Set TURSO_DATABASE_URL and "
+                          "TURSO_AUTH_TOKEN in the .env file (or the host's environment settings), then restart the app.")
     if not app.config["SCHEMA_READY"]:
-        database.create_tables()  # CREATE DATABASE / TABLE IF NOT EXISTS - runs once per server start
+        database.create_tables()  # CREATE TABLE IF NOT EXISTS - runs once per server start
         custom.create_preferences_table()
         chatbot_store.create_tables()
         app.config["SCHEMA_READY"] = True
@@ -139,17 +138,12 @@ def too_large(error):
     return error_page(413, "File too large", "Please upload a smaller file. Data files can be up to 5 MB and images up to 8 MB.")
 
 
-@app.errorhandler(mysql.connector.Error)
+@app.errorhandler(database.DatabaseError)
 def database_unavailable(error):
     # Details go to the server log only, never to the page.
-    if error.errno in (2003, 2005):
-        logger.error("Could not reach MySQL on localhost. Is the MySQL service running? (%s)", error.msg)
-    elif error.errno == 1045:
-        logger.error("MySQL refused the password. Check MYSQL_PASSWORD in the .env file.")
-    else:
-        logger.exception("Database error: %s", error)
+    logger.error("Database error: %s. Check TURSO_DATABASE_URL, TURSO_AUTH_TOKEN and the internet connection.", error)
     return error_page(503, "Service temporarily unavailable",
-                      "J.L. FinCore could not reach its MySQL database. Check that MySQL is running, then try again.")
+                      "J.L. FinCore could not reach its database. Please try again in a moment.")
 
 
 @app.errorhandler(500)
@@ -541,8 +535,8 @@ def about():
 
 
 if __name__ == "__main__":
-    if os.environ.get("MYSQL_PASSWORD") is None:
-        logger.warning("MYSQL_PASSWORD is not set. Add your MySQL root password to the "
+    if not os.environ.get("TURSO_DATABASE_URL") or not os.environ.get("TURSO_AUTH_TOKEN"):
+        logger.warning("TURSO_DATABASE_URL or TURSO_AUTH_TOKEN is not set. Add both to the "
                        ".env file in the project folder, then restart the app.")
     print("\n  J.L. FinCore is running. Open http://127.0.0.1:5000 in your browser.\n")
     app.run(host="127.0.0.1", port=5000, debug=os.environ.get("FLASK_DEBUG", "false").lower() == "true")
